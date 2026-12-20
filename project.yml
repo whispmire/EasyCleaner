@@ -39,3 +39,23 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_BITCODE: NO
+  EasyCleanerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: EasyCleaner
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.easycleaner.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: EasyCleaner
+schemes:
+  EasyCleaner:
+    build:
+      targets:
+        EasyCleaner: all
+    test:
+      targets:
+        - EasyCleanerUITests
