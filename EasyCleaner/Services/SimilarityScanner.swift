@@ -252,12 +252,27 @@ final class SimilarityScanner: @unchecked Sendable {
                 dupMap[key, default: []].append(i)
             }
 
+            // Two independent signals must agree: Vision feature-print distance AND the
+            // perceptual-hash Hamming distance. If Vision produced nothing, the hash alone
+            // decides with a stricter limit.
             var linked = false
-            if i > 0, current.last == i - 1,
-               let d = e.dist, e.prev == assets[i - 1].localIdentifier, d < threshold {
-                let t0 = assets[i - 1].creationDate ?? .distantPast
-                let t1 = a.creationDate ?? .distantPast
-                linked = abs(t1.timeIntervalSince(t0)) <= maxGap
+            if i > 0, current.last == i - 1, e.prev == assets[i - 1].localIdentifier,
+               let prevEntry = entries[assets[i - 1].localIdentifier] {
+                let hamming = (UInt64(bitPattern: e.hash) ^ UInt64(bitPattern: prevEntry.hash)).nonzeroBitCount
+                let visionOK: Bool
+                let hashLimit: Double
+                if let d = e.dist {
+                    visionOK = d < threshold
+                    hashLimit = 18 * multiplier
+                } else {
+                    visionOK = true
+                    hashLimit = 12 * multiplier
+                }
+                if visionOK && Double(hamming) <= hashLimit {
+                    let t0 = assets[i - 1].creationDate ?? .distantPast
+                    let t1 = a.creationDate ?? .distantPast
+                    linked = abs(t1.timeIntervalSince(t0)) <= maxGap
+                }
             }
             if linked {
                 current.append(i)
