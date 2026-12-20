@@ -30,6 +30,10 @@ struct RootView: View {
             }
         }
         .task {
+            if SelfTest.enabled && !store.isAuthorized {
+                await store.requestAccess()
+                if !store.isAuthorized { SelfTest.writeFailure(auth: store.auth.rawValue) }
+            }
             if store.isAuthorized {
                 await store.reload()
                 if SelfTest.enabled { await SelfTest.run(store: store) }

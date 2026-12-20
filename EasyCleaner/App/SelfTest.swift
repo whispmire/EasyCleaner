@@ -27,8 +27,16 @@ enum SelfTest {
         ProcessInfo.processInfo.arguments.contains("-compressSheet")
     }
 
+    static func writeFailure(auth: Int) {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let json = "{\"finished\": false, \"auth\": \(auth)}"
+        try? json.data(using: .utf8)?.write(to: docs.appendingPathComponent("selftest.json"))
+    }
+
     static func run(store: LibraryStore) async {
+        guard enabled else { return }
         var report: [String: Any] = [:]
+        report["auth"] = store.auth.rawValue
         report["photos"] = store.photos.count
         report["videos"] = store.videos.count
         report["totalBytes"] = store.totalMediaBytes
