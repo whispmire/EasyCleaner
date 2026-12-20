@@ -30,7 +30,10 @@ struct RootView: View {
             }
         }
         .task {
-            if store.isAuthorized { await store.reload() }
+            if store.isAuthorized {
+                await store.reload()
+                if SelfTest.enabled { await SelfTest.run(store: store) }
+            }
         }
         .onChange(of: scenePhase) { phase in
             guard phase == .active else { return }

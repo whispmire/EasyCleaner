@@ -9,9 +9,11 @@ enum Route: Hashable {
 struct HomeView: View {
     @EnvironmentObject private var store: LibraryStore
     @State private var showSettings = false
+    @State private var path = NavigationPath()
+    @State private var testCompress: CompressItems?
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 14) {
                     StorageCard()
@@ -67,7 +69,16 @@ struct HomeView: View {
                 destination(route)
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
+            .sheet(item: $testCompress) { CompressView(assets: $0.assets) }
             .refreshable { await store.reload() }
+        }
+        .onAppear {
+            if let route = SelfTest.initialRoute, path.isEmpty { path.append(route) }
+        }
+        .onChange(of: store.videos.count) { _ in
+            if SelfTest.opensCompressSheet, testCompress == nil, let v = store.videos.first {
+                testCompress = CompressItems(assets: [v])
+            }
         }
     }
 
