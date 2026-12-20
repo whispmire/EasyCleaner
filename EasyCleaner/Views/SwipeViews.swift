@@ -26,7 +26,7 @@ struct MonthsView: View {
         .background(Theme.background.ignoresSafeArea())
         .navigationTitle("По месяцам")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { months = store.months() }
+        .onReceive(store.$photos) { _ in months = store.months() }
     }
 }
 

@@ -26,8 +26,18 @@ private let byteFormatter: ByteCountFormatter = {
     return f
 }()
 
+/// Zero shown in kilobytes ("0 KB" / "0 КБ") so empty states match the other sizes.
+private let zeroBytesText: String = {
+    let f = ByteCountFormatter()
+    f.countStyle = .file
+    f.allowedUnits = [.useKB]
+    f.allowsNonnumericFormatting = false
+    return f.string(fromByteCount: 0)
+}()
+
 func formatBytes(_ bytes: Int64) -> String {
-    byteFormatter.string(fromByteCount: max(0, bytes))
+    guard bytes > 0 else { return zeroBytesText }
+    return byteFormatter.string(fromByteCount: bytes)
 }
 
 func formatDuration(_ t: TimeInterval) -> String {
