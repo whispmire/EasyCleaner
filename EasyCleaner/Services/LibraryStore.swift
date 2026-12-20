@@ -359,10 +359,10 @@ final class LibraryStore: ObservableObject {
         let count: Int
     }
 
-    func months() -> [Month] {
+    func months(of list: [PHAsset]? = nil) -> [Month] {
         var buckets: [String: Int] = [:]
         let cal = Calendar.current
-        for a in photos {
+        for a in list ?? photos {
             guard let d = a.creationDate else { continue }
             let c = cal.dateComponents([.year, .month], from: d)
             buckets[String(format: "%04d-%02d", c.year ?? 0, c.month ?? 0), default: 0] += 1
