@@ -1,0 +1,41 @@
+name: EasyCleaner
+options:
+  bundleIdPrefix: com.easycleaner
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  EasyCleaner:
+    type: application
+    platform: iOS
+    sources:
+      - path: EasyCleaner
+    info:
+      path: EasyCleaner/Info.plist
+      properties:
+        CFBundleDisplayName: EasyCleaner
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIUserInterfaceStyle: Dark
+        ITSAppUsesNonExemptEncryption: false
+        NSPhotoLibraryUsageDescription: "EasyCleaner анализирует фото и видео прямо на устройстве, чтобы найти дубликаты, похожие снимки и большие видео. Ничего не отправляется в интернет."
+        NSPhotoLibraryAddUsageDescription: "EasyCleaner сохраняет сжатые видео и фото, сконвертированные из Live Photo, в вашу медиатеку."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.easycleaner.app
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_BITCODE: NO
