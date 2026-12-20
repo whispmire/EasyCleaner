@@ -19,8 +19,15 @@ enum Theme {
     )
 }
 
+private let byteFormatter: ByteCountFormatter = {
+    let f = ByteCountFormatter()
+    f.countStyle = .file
+    f.allowsNonnumericFormatting = false   // "0 KB" instead of "Zero KB"
+    return f
+}()
+
 func formatBytes(_ bytes: Int64) -> String {
-    ByteCountFormatter.string(fromByteCount: max(0, bytes), countStyle: .file)
+    byteFormatter.string(fromByteCount: max(0, bytes))
 }
 
 func formatDuration(_ t: TimeInterval) -> String {

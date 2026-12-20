@@ -57,15 +57,14 @@ struct GroupsView: View {
             }
         }
         .sheet(item: $preview) { AssetPreview(asset: $0.asset) }
-        .onAppear {
-            if !didInit {
-                selectRecommended()
-                didInit = true
-            }
-        }
+        .onAppear { initSelectionIfNeeded() }
         .onChange(of: groups.count) { _ in
-            let valid = Set(groups.flatMap { $0.assets.map(\.localIdentifier) })
-            selection.formIntersection(valid)
+            if !didInit {
+                initSelectionIfNeeded()
+            } else {
+                let valid = Set(groups.flatMap { $0.assets.map(\.localIdentifier) })
+                selection.formIntersection(valid)
+            }
         }
     }
 
@@ -85,6 +84,13 @@ struct GroupsView: View {
         }
         .padding(16)
         .card()
+    }
+
+    /// Preselect the extras once groups are available (the scan may finish after the screen opens).
+    private func initSelectionIfNeeded() {
+        guard !didInit, !groups.isEmpty else { return }
+        selectRecommended()
+        didInit = true
     }
 
     private func selectRecommended() {

@@ -52,6 +52,8 @@ enum SelfTest {
         report["duplicateGroups"] = store.duplicateGroups.map { $0.assets.count }
         report["similarGroups"] = store.similarGroups.map { $0.assets.count }
         report["reclaimableBytes"] = store.reclaimableBytes
+        report["distances"] = await store.debugDistances()
+        report["revision"] = SimilarityScanner.revision
 
         if let video = store.videos.first {
             let source = store.size(of: video)

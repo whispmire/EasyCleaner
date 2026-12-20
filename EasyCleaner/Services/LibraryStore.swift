@@ -270,6 +270,11 @@ final class LibraryStore: ObservableObject {
         similarGroups = result.similar.map { makeGroup($0, dup: false) }
     }
 
+    func debugDistances() async -> [String] {
+        let scanner = self.scanner
+        return await Task.detached { scanner.debugDistances() }.value
+    }
+
     func resetScan() {
         cancelScan()
         scanner.clearCache()

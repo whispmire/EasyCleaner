@@ -218,6 +218,16 @@ final class SimilarityScanner: @unchecked Sendable {
         return Computed(hash: hash, sharp: sharp, aspect: aspect, print: print)
     }
 
+    /// "filename: distance-to-previous" for every analysed asset (self-test diagnostics).
+    func debugDistances() -> [String] {
+        assets.map { a in
+            let name = PHAssetResource.assetResources(for: a).first?.originalFilename ?? a.localIdentifier
+            guard let e = entries[a.localIdentifier] else { return "\(name): no entry" }
+            let d = e.dist.map { String(format: "%.3f", $0) } ?? "-"
+            return "\(name): \(d)"
+        }
+    }
+
     // MARK: Grouping
 
     /// Builds groups from the cached analysis. Cheap, so it can run after a settings change.
