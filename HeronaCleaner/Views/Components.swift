@@ -17,7 +17,7 @@ struct AssetImageView: View {
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
             } else {
-                ProgressView().tint(.white.opacity(0.35))
+                ProgressView()
             }
         }
         .task(id: asset.localIdentifier) {
@@ -38,7 +38,7 @@ struct SelectableThumb: View {
     let onPreview: () -> Void
 
     var body: some View {
-        Color.white.opacity(0.06)
+        Theme.line
             .overlay(AssetImageView(asset: asset, pixelSide: 360))
             .clipped()
             .overlay {
@@ -50,7 +50,7 @@ struct SelectableThumb: View {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 22, weight: .semibold))
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, selected ? Theme.accent : Color.black.opacity(0.25))
+                    .foregroundStyle(.white, selected ? Theme.ink : Color.black.opacity(0.25))
                     .shadow(radius: 2)
                     .padding(6)
             }
@@ -59,7 +59,7 @@ struct SelectableThumb: View {
                     Label("Лучшее", systemImage: "star.fill")
                         .font(.caption2.bold())
                         .padding(.horizontal, 6).padding(.vertical, 3)
-                        .background(Capsule().fill(Color.green.opacity(0.9)))
+                        .background(Capsule().fill(Theme.ink))
                         .foregroundColor(.white)
                         .padding(6)
                 }
@@ -94,7 +94,7 @@ struct SelectableThumb: View {
             }
             .overlay {
                 if selected {
-                    RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.accent, lineWidth: 3)
+                    RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.ink, lineWidth: 3)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -117,14 +117,16 @@ struct BottomBar<Content: View>: View {
             .padding(.top, 12)
             .padding(.bottom, 8)
             .frame(maxWidth: .infinity)
-            .background(.ultraThinMaterial)
+            .background(Theme.paper)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 0.5) }
     }
 }
 
 struct BarButton: View {
     let title: String
     var subtitle: String?
-    var color: Color = .red
+    /// The main action is solid black, the second one an outline.
+    var filled = true
     var enabled = true
     var busy = false
     let action: () -> Void
@@ -133,7 +135,7 @@ struct BarButton: View {
         Button(action: action) {
             VStack(spacing: 2) {
                 if busy {
-                    ProgressView().tint(.white)
+                    ProgressView().tint(filled ? .white : Theme.ink)
                 } else {
                     Text(title).font(.headline)
                     if let subtitle {
@@ -141,9 +143,11 @@ struct BarButton: View {
                     }
                 }
             }
-            .foregroundColor(.white)
+            .foregroundColor(filled ? .white : Theme.ink)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(RoundedRectangle(cornerRadius: 16).fill(color.opacity(enabled ? 1 : 0.35)))
+            .background(RoundedRectangle(cornerRadius: 14).fill(filled ? Theme.ink : Theme.paper))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.ink, lineWidth: 1.5))
+            .opacity(enabled ? 1 : 0.3)
         }
         .buttonStyle(.plain)
         .disabled(!enabled || busy)
@@ -159,11 +163,11 @@ struct EmptyStateView: View {
     var body: some View {
         VStack(spacing: 12) {
             if let glyph {
-                GlyphView(glyph: glyph, replays: true).frame(width: 128, height: 128)
+                GlyphView(glyph: glyph, replays: true, paper: Theme.paper).frame(width: 150, height: 150)
             } else {
                 Image(systemName: icon)
                     .font(.system(size: 52))
-                    .foregroundStyle(Theme.brand)
+                    .foregroundStyle(Theme.ink)
             }
             Text(title).font(.title3.bold())
             Text(text)
@@ -180,7 +184,6 @@ struct CardBackground: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(RoundedRectangle(cornerRadius: 20).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Theme.cardStroke))
     }
 }
 
@@ -197,12 +200,12 @@ struct AssetPreview: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.black.ignoresSafeArea()
+                Theme.paper.ignoresSafeArea()
                 if asset.mediaType == .video {
                     if let player {
                         VideoPlayer(player: player)
                     } else {
-                        ProgressView().tint(.white)
+                        ProgressView()
                     }
                 } else {
                     AssetImageView(asset: asset, pixelSide: 2400, contentMode: .fit)

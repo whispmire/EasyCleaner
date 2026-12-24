@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs>
-<linearGradient id="vi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A72FF"/><stop offset="1" stop-color="#4B22D9"/></linearGradient>
-<linearGradient id="bl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3FA2FF"/><stop offset="1" stop-color="#0A4CF0"/></linearGradient>
-<linearGradient id="vb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7B45FF"/><stop offset=".5" stop-color="#4A3DF5"/><stop offset="1" stop-color="#0A7BFF"/></linearGradient>
-<linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B1D3A"/><stop offset="1" stop-color="#090A16"/></linearGradient>
-<linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E3E7FB"/></linearGradient>
-<linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-</defs><rect width="1024" height="1024" fill="url(#night)"/><g fill="url(#vi)"><rect x="166" y="166" width="520" height="520" rx="138"/></g><g fill="url(#bl)"><rect x="338" y="338" width="520" height="520" rx="138"/></g><clipPath id="k1"><rect x="166" y="166" width="520" height="520" rx="138"/></clipPath><clipPath id="k2"><rect x="338" y="338" width="520" height="520" rx="138"/></clipPath><g clip-path="url(#k1)"><g clip-path="url(#k2)"><rect width="1024" height="1024" fill="#fff"/><path fill="#B9A6FF" d="M320 650L396 572Q420 548 444 572L590 720H320Z"/><path fill="url(#vb)" d="M376 720L540 508Q566 474 592 508L730 680V720Z"/><circle cx="440" cy="446" r="33" fill="#2A5BFF"/></g></g></svg>

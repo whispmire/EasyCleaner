@@ -30,7 +30,7 @@ struct VideosView: View {
                             } onPreview: {
                                 preview = PreviewItem(asset: video)
                             }
-                            .listRowBackground(Color.white.opacity(0.04))
+                            .listRowBackground(Theme.card)
                         }
                     } header: {
                         Text(store.sizesReady
@@ -41,7 +41,7 @@ struct VideosView: View {
                 .scrollContentBackground(.hidden)
             }
         }
-        .background(Theme.background.ignoresSafeArea())
+        .background(Theme.paper.ignoresSafeArea())
         .navigationTitle("Видео")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -56,10 +56,10 @@ struct VideosView: View {
                 BottomBar {
                     BarButton(title: "Сжать \(selection.count)",
                               subtitle: selection.isEmpty ? "выберите видео" : formatBytes(store.bytes(ids: selection)),
-                              color: Theme.accent, enabled: !selection.isEmpty) {
+                              enabled: !selection.isEmpty) {
                         compressItems = CompressItems(assets: videos.filter { selection.contains($0.localIdentifier) })
                     }
-                    BarButton(title: "Удалить", subtitle: formatBytes(store.bytes(ids: selection)),
+                    BarButton(title: "Удалить", subtitle: formatBytes(store.bytes(ids: selection)), filled: false,
                               enabled: !selection.isEmpty, busy: deleting) {
                         let chosen = videos.filter { selection.contains($0.localIdentifier) }
                         deleting = true
@@ -101,8 +101,8 @@ private struct VideoRow: View {
         HStack(spacing: 12) {
             Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                 .font(.title3)
-                .foregroundColor(selected ? Theme.accent : .secondary)
-            Color.white.opacity(0.06)
+                .foregroundColor(selected ? Theme.ink : .secondary)
+            Theme.line
                 .overlay(AssetImageView(asset: video, pixelSide: 200))
                 .frame(width: 64, height: 64)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -120,7 +120,7 @@ private struct VideoRow: View {
                 Text(verbatim: "\(formatDuration(video.duration)) · \(video.pixelWidth)×\(video.pixelHeight)")
                     .font(.caption).foregroundColor(.secondary)
                 if let why = VideoCompressor.skipReason(video) {
-                    Text(why).font(.caption2).foregroundColor(.orange)
+                    Text(why).font(.caption2).foregroundColor(Theme.sun)
                 }
                 if let d = video.creationDate {
                     Text(d.formatted(date: .abbreviated, time: .omitted))
@@ -174,7 +174,7 @@ struct CompressView: View {
                         Spacer()
                         Text(formatBytes(sourceBytes - estimatedBytes))
                             .font(.headline)
-                            .foregroundStyle(Theme.brand)
+                            .foregroundStyle(Theme.ink)
                     }
                 } header: {
                     Text("\(usable.count) видео")
@@ -194,7 +194,7 @@ struct CompressView: View {
                                 }
                                 Spacer()
                                 if quality == q {
-                                    Image(systemName: "checkmark").foregroundColor(Theme.accent)
+                                    Image(systemName: "checkmark").foregroundColor(Theme.ink)
                                 }
                             }
                         }
@@ -228,7 +228,7 @@ struct CompressView: View {
             .safeAreaInset(edge: .bottom) {
                 BottomBar {
                     BarButton(title: "Сжать", subtitle: "≈ −\(formatBytes(sourceBytes - estimatedBytes))",
-                              color: Theme.accent, enabled: !usable.isEmpty && !running && !store.protectionOn && store.sizesReady) {
+                              enabled: !usable.isEmpty && !running && !store.protectionOn && store.sizesReady) {
                         start()
                     }
                 }

@@ -66,5 +66,10 @@ final class SafetyUITests: XCTestCase {
         confirm.tap()
         XCTAssertTrue(app.staticTexts["Всё чисто"].waitForExistence(timeout: 20), "extras were not deleted")
         shot("deleted")
+
+        // Icon and name as they look on the phone.
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        shot("home-screen")
     }
 }

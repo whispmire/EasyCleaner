@@ -1,6 +1,6 @@
-name: EasyCleaner
+name: HeronaCleaner
 options:
-  bundleIdPrefix: com.easycleaner
+  bundleIdPrefix: com.heronacleaner
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true
@@ -10,15 +10,15 @@ settings:
     MARKETING_VERSION: "1.1.0"
     CURRENT_PROJECT_VERSION: "2"
 targets:
-  EasyCleaner:
+  HeronaCleaner:
     type: application
     platform: iOS
     sources:
-      - path: EasyCleaner
+      - path: HeronaCleaner
     info:
-      path: EasyCleaner/Info.plist
+      path: HeronaCleaner/Info.plist
       properties:
-        CFBundleDisplayName: "Pick & Zip"
+        CFBundleDisplayName: "HeronaCleaner"
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: ru
@@ -30,10 +30,10 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        UIUserInterfaceStyle: Dark
+        UIUserInterfaceStyle: Light
         ITSAppUsesNonExemptEncryption: false
-        NSPhotoLibraryUsageDescription: "Pick & Zip анализирует фото и видео прямо на устройстве, чтобы найти дубликаты, похожие снимки и большие видео. Ничего не отправляется в интернет."
-        NSPhotoLibraryAddUsageDescription: "Pick & Zip сохраняет сжатые видео и фото, сконвертированные из Live Photo, в вашу медиатеку."
+        NSPhotoLibraryUsageDescription: "HeronaCleaner анализирует фото и видео прямо на устройстве, чтобы найти дубликаты, похожие снимки и большие видео. Ничего не отправляется в интернет."
+        NSPhotoLibraryAddUsageDescription: "HeronaCleaner сохраняет сжатые видео и фото, сконвертированные из Live Photo, в вашу медиатеку."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.easycleaner.app
@@ -41,23 +41,23 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_BITCODE: NO
-  EasyCleanerUITests:
+  HeronaCleanerUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
       - path: UITests
     dependencies:
-      - target: EasyCleaner
+      - target: HeronaCleaner
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.easycleaner.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.heronacleaner.uitests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: EasyCleaner
+        TEST_TARGET_NAME: HeronaCleaner
 schemes:
-  EasyCleaner:
+  HeronaCleaner:
     build:
       targets:
-        EasyCleaner: all
+        HeronaCleaner: all
     test:
       targets:
-        - EasyCleanerUITests
+        - HeronaCleanerUITests

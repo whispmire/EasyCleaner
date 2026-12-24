@@ -1,15 +1,15 @@
 import SwiftUI
 
 @main
-struct EasyCleanerApp: App {
+struct HeronaCleanerApp: App {
     @StateObject private var store = LibraryStore()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(store)
-                .preferredColorScheme(.dark)
-                .tint(Theme.accent)
+                .preferredColorScheme(.light)
+                .tint(Theme.ink)
         }
     }
 }

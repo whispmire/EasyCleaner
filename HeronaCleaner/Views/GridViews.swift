@@ -37,7 +37,7 @@ struct AssetGridView: View {
                 }
             }
         }
-        .background(Theme.background.ignoresSafeArea())
+        .background(Theme.paper.ignoresSafeArea())
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -120,7 +120,7 @@ struct LivePhotosView: View {
                 }
             }
         }
-        .background(Theme.background.ignoresSafeArea())
+        .background(Theme.paper.ignoresSafeArea())
         .navigationTitle("Live Photos")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -139,10 +139,10 @@ struct LivePhotosView: View {
             if !assets.isEmpty {
                 BottomBar {
                     BarButton(title: "В фото", subtitle: "−\(formatBytes(selectedPairedBytes))",
-                              color: Theme.accent, enabled: !selection.isEmpty, busy: working) {
+                              enabled: !selection.isEmpty, busy: working) {
                         if store.protectionOn { store.showLockedAlert = true } else { confirmConvert = true }
                     }
-                    BarButton(title: "Удалить", subtitle: formatBytes(store.bytes(ids: selection)),
+                    BarButton(title: "Удалить", subtitle: formatBytes(store.bytes(ids: selection)), filled: false,
                               enabled: !selection.isEmpty, busy: false) {
                         let chosen = assets.filter { selection.contains($0.localIdentifier) }
                         Task { if await store.delete(chosen) { selection.removeAll() } }
@@ -216,10 +216,10 @@ struct ProgressOverlay: View {
             Color.black.opacity(0.55).ignoresSafeArea()
             VStack(spacing: 16) {
                 if let progress {
-                    ProgressView(value: progress).tint(Theme.accent).frame(width: 200)
+                    ProgressView(value: progress).tint(Theme.ink).frame(width: 200)
                     Text("\(Int(progress * 100))%").font(.title2.bold().monospacedDigit())
                 } else {
-                    ProgressView().scaleEffect(1.4).tint(.white)
+                    ProgressView().scaleEffect(1.4)
                 }
                 Text(text).font(.subheadline).multilineTextAlignment(.center)
                 Text("Не сворачивайте приложение").font(.caption).foregroundColor(.secondary)
@@ -229,7 +229,7 @@ struct ProgressOverlay: View {
                 }
             }
             .padding(28)
-            .background(RoundedRectangle(cornerRadius: 24).fill(.ultraThinMaterial))
+            .background(RoundedRectangle(cornerRadius: 24).fill(Theme.paper))
             .padding(40)
         }
     }

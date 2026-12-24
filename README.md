@@ -1,14 +1,15 @@
-<p align="center"><img src="EasyCleaner/Assets.xcassets/AppIcon.appiconset/icon.png" width="140" alt="Pick & Zip"></p>
+<p align="center"><img src="HeronaCleaner/Assets.xcassets/AppIcon.appiconset/icon.png" width="140" alt="HeronaCleaner"></p>
 
-# Pick & Zip
+# HeronaCleaner
 
 **You make memories. We make room.**
 Ты создаёшь воспоминания. Мы освобождаем для них место.
 
 Чистильщик медиатеки iPhone. Работает на устройстве, фото никуда не отправляются. iOS 16+.
 
-- 🟣 **Pick** находит дубликаты и помогает сохранить лучшие фотографии.
-- 🔵 **Zip** сжимает видео и освобождает память.
+- Находит дубликаты и помогает выбрать лучший кадр из похожих.
+- Сжимает видео и превращает Live Photo в обычные фото.
+- Помогает разобрать скриншоты и фотографии по месяцам.
 
 ## Безопасность фото
 
@@ -26,7 +27,7 @@
 ## Установка с Windows
 
 1. Установить iTunes и iCloud с сайта Apple, затем [Sideloadly](https://sideloadly.io).
-2. Скачать `EasyCleaner.ipa` из [релиза](../../releases/latest), подключить iPhone кабелем, открыть файл в Sideloadly, войти в Apple ID и нажать **Start**.
+2. Скачать `HeronaCleaner.ipa` из [релиза](../../releases/latest), подключить iPhone кабелем, открыть файл в Sideloadly, войти в Apple ID и нажать **Start**.
 3. На iPhone: Настройки → Основные → VPN и управление устройством → **Доверять**; затем Конфиденциальность и безопасность → **Режим разработчика**.
 
 Бесплатная подпись действует 7 дней. Чтобы продлить, нажмите **Start** ещё раз с тем же файлом, удалять приложение не нужно.
@@ -37,7 +38,6 @@
 
 Mac не нужен: `.github/workflows/build.yml` собирает приложение и проверяет его в симуляторе на тестовых фото из `tests/media`. Тест сам нажимает «Удалить» и проверяет, что без согласия ничего не пропадает. Релиз обновляется с ветки `main`, только если прошли сборка и тесты.
 
-- `design/logo.png` — исходный логотип, `tools/make_icon.py` делает из него иконку.
-- `EasyCleaner/Views/Glyphs.swift` — анимированные знаки разделов, `design/glyphs.html` показывает их в браузере.
-
-Для App Store: название `Pick & Zip – Photo Cleaner`, подзаголовок `Find Duplicates, Shrink Videos`.
+- `design/logo.png` — утверждённый логотип, `tools/make_icon.py` делает из него иконку и логотип внутри приложения. `design/logo-transparent.png` — вариант на прозрачном фоне.
+- `HeronaCleaner/Views/Glyphs.swift` — знаки разделов по контурам логотипа. Цвета лежат в `App/Theme.swift`: чёрный, белый и оранжевый цвет солнца.
+- Идентификатор приложения остался `com.easycleaner.app`, чтобы новая версия вставала поверх старой.

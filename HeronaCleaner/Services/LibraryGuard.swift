@@ -49,7 +49,7 @@ enum LibraryGuard {
 
 /// Temporary files made by this app. Leftovers of an interrupted run are removed at launch.
 enum TempFiles {
-    private static let prefix = "easycleaner-"
+    private static let prefix = "heronacleaner-"
 
     static func url(ext: String) -> URL {
         FileManager.default.temporaryDirectory

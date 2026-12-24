@@ -63,8 +63,8 @@ struct HomeView: View {
                 .buttonStyle(.plain)
                 .padding(16)
             }
-            .background(Theme.background.ignoresSafeArea())
-            .navigationTitle("Pick & Zip")
+            .background(Theme.paper.ignoresSafeArea())
+            .navigationTitle("HeronaCleaner")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) { BrandMark() }
@@ -140,7 +140,7 @@ struct RowGroup<Content: View>: View {
 
 struct RowDivider: View {
     var body: some View {
-        Rectangle().fill(Color.white.opacity(0.06)).frame(height: 0.5).padding(.leading, 78)
+        Rectangle().fill(Theme.line).frame(height: 0.5).padding(.leading, 82)
     }
 }
 
@@ -152,7 +152,7 @@ struct CategoryRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            GlyphView(glyph: glyph).frame(width: 50, height: 50)
+            GlyphView(glyph: glyph).frame(width: 54, height: 54)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.body.weight(.medium))
                 Text(detail).font(.footnote).foregroundColor(.secondary)
@@ -161,7 +161,6 @@ struct CategoryRow: View {
             if let bytes {
                 Text(formatBytes(bytes))
                     .font(.subheadline.monospacedDigit())
-                    .foregroundColor(.white.opacity(0.8))
             }
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.bold))
@@ -181,10 +180,10 @@ struct StorageCard: View {
         let fraction = s.total > 0 ? Double(s.used) / Double(s.total) : 0
         HStack(spacing: 20) {
             ZStack {
-                Circle().stroke(Color.white.opacity(0.1), lineWidth: 12)
+                Circle().stroke(Theme.line, lineWidth: 12)
                 Circle()
                     .trim(from: 0, to: fraction)
-                    .stroke(Theme.brand, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                    .stroke(Theme.ink, style: StrokeStyle(lineWidth: 12, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 Text("\(Int((fraction * 100).rounded()))%")
                     .font(.title3.bold())
@@ -228,9 +227,9 @@ struct ScanCard: View {
                 Button { store.startScan() } label: {
                     Label("Начать сканирование", systemImage: "sparkles")
                         .font(.headline)
-                        .foregroundColor(.white)
+                        .foregroundColor(Theme.ink)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.brand))
+                        .background(RoundedRectangle(cornerRadius: 14).fill(.white))
                 }
                 .disabled(store.photos.isEmpty)
             case let .running(p):
@@ -239,7 +238,7 @@ struct ScanCard: View {
                     Spacer()
                     Text("\(Int(p * 100))%").font(.headline.monospacedDigit())
                 }
-                ProgressView(value: p).tint(Theme.accent)
+                ProgressView(value: p).tint(Theme.sun)
                 HStack {
                     Text("Не закрывайте приложение").font(.caption).foregroundColor(.secondary)
                     Spacer()
@@ -258,19 +257,22 @@ struct ScanCard: View {
                         Image(systemName: "arrow.clockwise")
                             .font(.headline)
                             .frame(width: 40, height: 40)
-                            .background(Circle().fill(Color.white.opacity(0.1)))
+                            .background(Circle().fill(Color.white.opacity(0.14)))
                     }
                 }
                 Text("Дубликаты и похожие фото, кроме лучшего снимка в каждой группе.")
                     .font(.caption).foregroundColor(.secondary)
                 if store.unreadCount > 0 {
                     Text("Не проверено: \(store.unreadCount). Эти фото есть только в iCloud, приложение их не скачивает.")
-                        .font(.caption).foregroundColor(.orange)
+                        .font(.caption).foregroundColor(Theme.sun)
                 }
             }
         }
         .padding(18)
-        .card()
+        .foregroundColor(.white)
+        .tint(.white)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Theme.ink))
+        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -283,7 +285,7 @@ struct ProtectionCard: View {
         HStack(spacing: 12) {
             Image(systemName: store.protectionOn ? "lock.shield.fill" : "lock.open.fill")
                 .font(.title2)
-                .foregroundColor(store.protectionOn ? .green : .orange)
+                .foregroundColor(store.protectionOn ? Theme.ink : Theme.sun)
             VStack(alignment: .leading, spacing: 3) {
                 Text(store.protectionOn ? "Защита галереи включена" : "Защита выключена").font(.subheadline.bold())
                 Text(store.protectionOn
@@ -296,7 +298,7 @@ struct ProtectionCard: View {
                 if store.protectionOn { confirm = true } else { store.protectionOn = true }
             }
             .font(.caption.weight(.semibold))
-            .foregroundColor(Theme.accent)
+            .foregroundColor(Theme.ink)
         }
         .padding(14)
         .card()
@@ -315,7 +317,7 @@ struct RecentlyDeletedTip: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "trash.circle.fill")
                 .font(.title2)
-                .foregroundColor(.orange)
+                .foregroundColor(Theme.sun)
             VStack(alignment: .leading, spacing: 6) {
                 Text("Удалено ≈ \(formatBytes(store.lastFreedBytes))").font(.subheadline.bold())
                 Text("Файлы лежат в «Недавно удалённых» 30 дней. Чтобы место освободилось сразу, очистите этот альбом в приложении «Фото».")
@@ -354,18 +356,18 @@ struct OnboardingView: View {
                     .font(.headline)
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Theme.brand))
+                    .background(RoundedRectangle(cornerRadius: 16).fill(Theme.ink))
             }
             Text("Выберите «Разрешить полный доступ», чтобы найти всё.")
                 .font(.caption).foregroundColor(.secondary)
         }
         .padding(28)
-        .background(Theme.background.ignoresSafeArea())
+        .background(Theme.paper.ignoresSafeArea())
     }
 
     private func feature(_ icon: String, _ text: String) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: icon).font(.title3).foregroundColor(Theme.accent).frame(width: 30)
+            Image(systemName: icon).font(.title3).foregroundColor(Theme.ink).frame(width: 30)
             Text(text).font(.body)
         }
     }
@@ -375,14 +377,14 @@ struct DeniedView: View {
     var body: some View {
         VStack(spacing: 18) {
             EmptyStateView(icon: "lock.fill", title: "Нет доступа к фото",
-                           text: "Откройте Настройки → Pick & Zip → Фото и выберите «Полный доступ».")
+                           text: "Откройте Настройки → HeronaCleaner → Фото и выберите «Полный доступ».")
             Button("Открыть Настройки") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
             .buttonStyle(.borderedProminent)
             .padding(.bottom, 60)
         }
-        .background(Theme.background.ignoresSafeArea())
+        .background(Theme.paper.ignoresSafeArea())
     }
 }
 

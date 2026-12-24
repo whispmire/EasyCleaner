@@ -28,8 +28,8 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild \
-            -project EasyCleaner.xcodeproj \
-            -target EasyCleaner \
+            -project HeronaCleaner.xcodeproj \
+            -target HeronaCleaner \
             -configuration Release \
             -sdk iphoneos \
             SYMROOT="$PWD/build" \
@@ -38,14 +38,14 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
-          test -d build/Release-iphoneos/EasyCleaner.app
+          test -d build/Release-iphoneos/HeronaCleaner.app
 
       - name: Package IPA
         run: |
           mkdir -p Payload
-          cp -R build/Release-iphoneos/EasyCleaner.app Payload/
-          zip -qry EasyCleaner.ipa Payload
-          ls -lh EasyCleaner.ipa
+          cp -R build/Release-iphoneos/HeronaCleaner.app Payload/
+          zip -qry HeronaCleaner.ipa Payload
+          ls -lh HeronaCleaner.ipa
 
       - name: Upload build log
         if: always()
@@ -58,8 +58,8 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: EasyCleaner-ipa
-          path: EasyCleaner.ipa
+          name: HeronaCleaner-ipa
+          path: HeronaCleaner.ipa
 
   publish:
     needs: [build, selftest]
@@ -69,14 +69,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: EasyCleaner-ipa
+          name: HeronaCleaner-ipa
       - name: Publish release "latest"
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest EasyCleaner.ipa \
-            --title "EasyCleaner (build ${{ github.run_number }})" \
+          gh release create latest HeronaCleaner.ipa \
+            --title "HeronaCleaner (build ${{ github.run_number }})" \
             --notes "Неподписанный IPA для установки через Sideloadly. Коммит ${{ github.sha }}."
 
   selftest:
@@ -106,8 +106,8 @@ jobs:
       - name: Install app and grant photo access (UI test)
         run: |
           set -o pipefail
-          xcodebuild test -project EasyCleaner.xcodeproj -scheme EasyCleaner \
-            -only-testing:EasyCleanerUITests/GrantPhotosUITests -destination "id=$UDID" -derivedDataPath dd 2>&1 | tee uitest.log \
+          xcodebuild test -project HeronaCleaner.xcodeproj -scheme HeronaCleaner \
+            -only-testing:HeronaCleanerUITests/GrantPhotosUITests -destination "id=$UDID" -derivedDataPath dd 2>&1 | tee uitest.log \
             | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)|\*\* " || true
           grep -q "TEST SUCCEEDED" uitest.log
 
@@ -143,8 +143,8 @@ jobs:
       - name: Safety test (real delete buttons)
         run: |
           set -o pipefail
-          xcodebuild test -project EasyCleaner.xcodeproj -scheme EasyCleaner -resultBundlePath safety.xcresult \
-            -only-testing:EasyCleanerUITests/SafetyUITests -destination "id=$UDID" -derivedDataPath dd 2>&1 | tee safety.log \
+          xcodebuild test -project HeronaCleaner.xcodeproj -scheme HeronaCleaner -resultBundlePath safety.xcresult \
+            -only-testing:HeronaCleanerUITests/SafetyUITests -destination "id=$UDID" -derivedDataPath dd 2>&1 | tee safety.log \
             | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)" || true
           xcrun xcresulttool export attachments --path safety.xcresult --output-path shots/safety || true
           grep -q "TEST SUCCEEDED" safety.log

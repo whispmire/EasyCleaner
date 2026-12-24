@@ -21,12 +21,12 @@ struct MonthsView: View {
                             Text("\(month.count)").foregroundColor(.secondary)
                         }
                     }
-                    .listRowBackground(Color.white.opacity(0.04))
+                    .listRowBackground(Theme.card)
                 }
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Theme.background.ignoresSafeArea())
+        .background(Theme.paper.ignoresSafeArea())
         .navigationTitle("По месяцам")
         .navigationBarTitleDisplayMode(.inline)
         .onReceive(store.$photos) { list in months = store.months(of: list) }
@@ -55,7 +55,7 @@ struct SwipeReviewView: View {
                 HStack {
                     Text("\(index + 1) из \(assets.count)").font(.subheadline.monospacedDigit())
                     Spacer()
-                    Text("К удалению: \(marked.count)").font(.subheadline).foregroundColor(.red)
+                    Text("К удалению: \(marked.count)").font(.subheadline.weight(.semibold))
                 }
                 .padding(.horizontal, 20)
 
@@ -67,10 +67,10 @@ struct SwipeReviewView: View {
                     }
                     cardView(assets[index])
                         .overlay(alignment: .topLeading) {
-                            stamp("УДАЛИТЬ", .red).opacity(Double(max(0, -drag.width) / 120))
+                            stamp("УДАЛИТЬ", Theme.sun).opacity(Double(max(0, -drag.width) / 120))
                         }
                         .overlay(alignment: .topTrailing) {
-                            stamp("ОСТАВИТЬ", .green).opacity(Double(max(0, drag.width) / 120))
+                            stamp("ОСТАВИТЬ", Theme.ink).opacity(Double(max(0, drag.width) / 120))
                         }
                         .offset(x: drag.width, y: drag.height * 0.2)
                         .rotationEffect(.degrees(Double(drag.width / 25)))
@@ -92,10 +92,10 @@ struct SwipeReviewView: View {
                 .padding(.horizontal, 16)
 
                 HStack(spacing: 28) {
-                    roundButton("xmark", .red, size: 64) { decide(delete: true) }
-                    roundButton("arrow.uturn.backward", .gray, size: 48) { undo() }
+                    roundButton("xmark", Theme.ink, size: 64) { decide(delete: true) }
+                    roundButton("arrow.uturn.backward", .secondary, size: 48) { undo() }
                         .disabled(history.isEmpty)
-                    roundButton("checkmark", .green, size: 64) { decide(delete: false) }
+                    roundButton("checkmark", Theme.ink, size: 64) { decide(delete: false) }
                 }
                 .padding(.bottom, 8)
             } else {
@@ -103,7 +103,7 @@ struct SwipeReviewView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.background.ignoresSafeArea())
+        .background(Theme.paper.ignoresSafeArea())
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -123,8 +123,8 @@ struct SwipeReviewView: View {
     private var summary: some View {
         VStack(spacing: 18) {
             Spacer()
-            GlyphView(glyph: marked.isEmpty ? .clean : .months, replays: true)
-                .frame(width: 128, height: 128)
+            GlyphView(glyph: marked.isEmpty ? .clean : .months, replays: true, paper: Theme.paper)
+                .frame(width: 150, height: 150)
             if let finishedText {
                 Text(finishedText).font(.headline).multilineTextAlignment(.center)
             } else if marked.isEmpty {
@@ -156,14 +156,14 @@ struct SwipeReviewView: View {
     }
 
     private func cardView(_ asset: PHAsset) -> some View {
-        Color.white.opacity(0.05)
+        Theme.card
             .overlay(AssetImageView(asset: asset, pixelSide: 1400, contentMode: .fit))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 24))
             .overlay(alignment: .bottomLeading) {
                 if let d = asset.creationDate {
                     Text(d.formatted(date: .abbreviated, time: .shortened))
-                        .font(.caption.weight(.semibold))
+                        .font(.caption.weight(.semibold)).foregroundColor(.white)
                         .padding(.horizontal, 8).padding(.vertical, 4)
                         .background(Capsule().fill(Color.black.opacity(0.55)))
                         .padding(12)
@@ -176,6 +176,7 @@ struct SwipeReviewView: View {
             .font(.title2.weight(.heavy))
             .foregroundColor(color)
             .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.paper))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(color, lineWidth: 4))
             .rotationEffect(.degrees(text == "УДАЛИТЬ" ? -12 : 12))
             .padding(24)
@@ -187,7 +188,7 @@ struct SwipeReviewView: View {
                 .font(.system(size: size * 0.4, weight: .bold))
                 .foregroundColor(color)
                 .frame(width: size, height: size)
-                .background(Circle().fill(Color.white.opacity(0.08)))
+                .background(Circle().fill(Theme.card))
         }
         .buttonStyle(.plain)
     }

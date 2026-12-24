@@ -38,7 +38,7 @@ struct GroupsView: View {
                 }
             }
         }
-        .background(Theme.background.ignoresSafeArea())
+        .background(Theme.paper.ignoresSafeArea())
         .navigationTitle(duplicates ? "Дубликаты" : "Похожие фото")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -149,7 +149,7 @@ private struct GroupCard: View {
             }
             if !group.reasons.isEmpty {
                 Label("Лучшее: " + group.reasons.joined(separator: ", "), systemImage: "star.fill")
-                    .font(.caption).foregroundColor(.green)
+                    .font(.caption).foregroundColor(Theme.ink)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -197,18 +197,18 @@ struct ShotViewer: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .background(Color.black.ignoresSafeArea())
+            .background(Theme.paper.ignoresSafeArea())
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
                     if current == group.bestId {
                         Label(group.reasons.isEmpty ? "Лучшее" : "Лучшее: " + group.reasons.joined(separator: ", "),
                               systemImage: "star.fill")
-                            .font(.subheadline.weight(.semibold)).foregroundColor(.green)
+                            .font(.subheadline.weight(.semibold)).foregroundColor(Theme.ink)
                     }
                     BottomBar {
                         let marked = selection.contains(current)
                         BarButton(title: marked ? "Не удалять" : "Отметить к удалению",
-                                  color: marked ? .gray : .red) {
+                                  filled: !marked) {
                             if marked { selection.remove(current) } else { selection.insert(current) }
                         }
                     }

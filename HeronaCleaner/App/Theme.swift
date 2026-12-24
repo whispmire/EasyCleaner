@@ -2,21 +2,13 @@ import ImageIO
 import SwiftUI
 import UIKit
 
+/// Black shapes on white, like the logo. The orange of its sun marks only what needs attention.
 enum Theme {
-    static let accent = Color(red: 0.30, green: 0.56, blue: 1.0)
-    static let purple = Color(red: 0.72, green: 0.40, blue: 1.0)
-    static let card = Color(red: 0.075, green: 0.086, blue: 0.122)
-    static let cardStroke = Color.white.opacity(0.05)
-
-    static let background = LinearGradient(
-        colors: [Color(red: 0.043, green: 0.051, blue: 0.078), Color(red: 0.027, green: 0.031, blue: 0.051)],
-        startPoint: .top, endPoint: .bottom
-    )
-
-    static let brand = LinearGradient(
-        colors: [Color(red: 0.10, green: 0.45, blue: 1.0), Color(red: 0.60, green: 0.32, blue: 1.0)],
-        startPoint: .topLeading, endPoint: .bottomTrailing
-    )
+    static let ink = Color(red: 0.043, green: 0.043, blue: 0.043)
+    static let sun = Color(red: 1.0, green: 0.57, blue: 0.0)
+    static let paper = Color.white
+    static let card = Color(red: 0.957, green: 0.957, blue: 0.945)
+    static let line = Color(red: 0.87, green: 0.87, blue: 0.85)
 }
 
 private let byteFormatter: ByteCountFormatter = {
