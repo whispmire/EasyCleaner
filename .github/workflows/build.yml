@@ -37,6 +37,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
           test -d build/Release-iphoneos/EasyCleaner.app
 
       - name: Package IPA
@@ -60,15 +61,23 @@ jobs:
           name: EasyCleaner-ipa
           path: EasyCleaner.ipa
 
+  publish:
+    needs: [build, selftest]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: EasyCleaner-ipa
       - name: Publish release "latest"
-        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest EasyCleaner.ipa \
             --title "EasyCleaner (build ${{ github.run_number }})" \
-            --notes "Неподписанный IPA для установки через SideStore / AltStore. Коммит ${{ github.sha }}."
+            --notes "Неподписанный IPA для установки через Sideloadly. Коммит ${{ github.sha }}."
 
   vision:
     runs-on: macos-15

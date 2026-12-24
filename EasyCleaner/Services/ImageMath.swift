@@ -77,7 +77,8 @@ enum ImageMath {
             for y in 1..<(h - 1) {
                 for x in 1..<(w - 1) {
                     let i = y * w + x
-                    let v = Double(4 * Int(p[i]) - Int(p[i - w]) - Int(p[i + w]) - Int(p[i - 1]) - Int(p[i + 1]))
+                    let around: Int = Int(p[i - w]) + Int(p[i + w]) + Int(p[i - 1]) + Int(p[i + 1])
+                    let v = Double(4 * Int(p[i]) - around)
                     sum += v
                     sumSq += v * v
                 }
@@ -90,7 +91,8 @@ enum ImageMath {
 
     static func exposure(_ p: [UInt8]) -> Float {
         guard !p.isEmpty else { return 0 }
-        let bad = p.reduce(0) { $0 + ($1 < 6 || $1 > 249 ? 1 : 0) }
+        var bad = 0
+        for v in p where v < 6 || v > 249 { bad += 1 }
         return 1 - Float(bad) / Float(p.count)
     }
 }

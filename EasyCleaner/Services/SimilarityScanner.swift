@@ -309,8 +309,9 @@ final class SimilarityScanner: @unchecked Sendable {
 
     // MARK: Grouping
 
-    /// Series of neighbouring shots. Two independent signals must agree: Vision distance and
-    /// perceptual-hash distance; without Vision the hash decides alone with a stricter limit.
+    /// Series of neighbouring shots. Vision decides: on real photos (tools/visioncheck.swift) shots of
+    /// one scene are below 0.65 and different scenes above 1.10, while the hash misses a fifth of the
+    /// repeats. The hash decides only when Vision gave nothing usable.
     private func similarIndices(multiplier: Double, maxGap: TimeInterval, existing: Set<String>?) -> [[Int]] {
         let threshold = Self.baseThreshold * Float(multiplier)
         var out: [[Int]] = []
@@ -333,11 +334,15 @@ final class SimilarityScanner: @unchecked Sendable {
             var linked = false
             if let last = current.last, last == i - 1, e.prev == assets[last].localIdentifier,
                let p = entries[assets[last].localIdentifier], let first = entries[assets[current[0]].localIdentifier] {
-                let near = e.dist.map { $0 < threshold && bits(e, p) <= 18 * multiplier } ?? (bits(e, p) <= 12 * multiplier)
-                // A long series may drift; stop when a shot no longer resembles the first one.
-                let anchored = bits(e, first) <= 24 * multiplier
+                // A zero distance between pictures with different hashes means the model did not run.
+                let vision = e.dist.flatMap { $0 < 0.01 && bits(e, p) > 8 ? nil : $0 }
+                var near = vision.map { $0 < threshold } ?? (bits(e, p) <= 12 * multiplier)
+                // A long series may drift: be stricter once a shot stops resembling the first one.
+                if near, current.count > 1, bits(e, first) > 24 * multiplier {
+                    near = vision.map { $0 < threshold * 0.7 } ?? false
+                }
                 let gap = abs((a.creationDate ?? .distantPast).timeIntervalSince(assets[last].creationDate ?? .distantPast))
-                linked = near && anchored && gap <= maxGap
+                linked = near && gap <= maxGap
             }
             if !linked { flush() }
             current.append(i)
