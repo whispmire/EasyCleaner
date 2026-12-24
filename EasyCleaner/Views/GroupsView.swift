@@ -14,7 +14,13 @@ struct GroupsView: View {
 
     var body: some View {
         Group {
-            if store.scanState != .done && groups.isEmpty {
+            if groups.isEmpty && store.isPreparing {
+                VStack(spacing: 14) {
+                    ProgressView()
+                    Text("Готовим результаты…").font(.subheadline).foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if store.scanState != .done && groups.isEmpty {
                 EmptyStateView(glyph: .similar, title: "Сначала сканирование",
                                text: "Вернитесь на главный экран и запустите сканирование.")
             } else if groups.isEmpty {

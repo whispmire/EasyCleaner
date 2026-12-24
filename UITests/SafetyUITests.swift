@@ -34,6 +34,7 @@ final class SafetyUITests: XCTestCase {
 
         let pick = app.buttons["Выбрать лишние"]
         XCTAssertTrue(pick.waitForExistence(timeout: 60), "no duplicate group")
+        shot("groups")
         XCTAssertFalse(button("Удалить").isEnabled, "photos are preselected")
 
         // 1. Protection on: the delete button only shows a notice.

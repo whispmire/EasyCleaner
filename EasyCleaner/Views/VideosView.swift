@@ -116,8 +116,8 @@ private struct VideoRow: View {
                     .padding(2)
                 }
             VStack(alignment: .leading, spacing: 4) {
-                Text(formatBytes(size)).font(.headline)
-                Text("\(formatDuration(video.duration)) · \(video.pixelWidth)×\(video.pixelHeight)")
+                Text(size > 0 ? formatBytes(size) : "Считаем…").font(.headline)
+                Text(verbatim: "\(formatDuration(video.duration)) · \(video.pixelWidth)×\(video.pixelHeight)")
                     .font(.caption).foregroundColor(.secondary)
                 if let why = VideoCompressor.skipReason(video) {
                     Text(why).font(.caption2).foregroundColor(.orange)
@@ -165,9 +165,9 @@ struct CompressView: View {
             Form {
                 Section {
                     HStack {
-                        stat("Сейчас", formatBytes(sourceBytes))
+                        stat("Сейчас", store.sizesReady ? formatBytes(sourceBytes) : "Считаем…")
                         Image(systemName: "arrow.right").foregroundColor(.secondary)
-                        stat("После ≈", formatBytes(estimatedBytes))
+                        stat("После ≈", store.sizesReady ? formatBytes(estimatedBytes) : "…")
                     }
                     HStack {
                         Text("Экономия ≈")
@@ -228,7 +228,7 @@ struct CompressView: View {
             .safeAreaInset(edge: .bottom) {
                 BottomBar {
                     BarButton(title: "Сжать", subtitle: "≈ −\(formatBytes(sourceBytes - estimatedBytes))",
-                              color: Theme.accent, enabled: !usable.isEmpty && !running && !store.protectionOn) {
+                              color: Theme.accent, enabled: !usable.isEmpty && !running && !store.protectionOn && store.sizesReady) {
                         start()
                     }
                 }

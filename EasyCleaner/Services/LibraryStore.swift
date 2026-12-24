@@ -59,9 +59,26 @@ struct LibrarySnapshot: @unchecked Sendable {
     }
 }
 
-private struct SizeResult: @unchecked Sendable {
-    var sizes: [String: Int64]
-    var paired: [String: Int64]
+/// File sizes are slow to read, so they are kept between launches.
+private struct SizeEntry: Codable {
+    var mod: Double
+    var size: Int64
+    var paired: Int64
+
+    static let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("size-cache.plist")
+
+    static func load() -> [String: SizeEntry] {
+        guard let data = try? Data(contentsOf: url) else { return [:] }
+        return (try? PropertyListDecoder().decode([String: SizeEntry].self, from: data)) ?? [:]
+    }
+
+    static func save(_ entries: [String: SizeEntry]) {
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        if let data = try? encoder.encode(entries) { try? data.write(to: url, options: .atomic) }
+    }
 }
 
 private struct AssetBox: @unchecked Sendable {
@@ -109,6 +126,10 @@ final class LibraryStore: ObservableObject {
     private var lastReload: Date = .distantPast
     private var reloading = false
 
+    var hasScannedBefore: Bool { UserDefaults.standard.bool(forKey: "didScan") }
+    /// Nothing to show yet, but results are on the way.
+    var isPreparing: Bool { scanState != .done && (isLoading || isScanning || hasScannedBefore) }
+
     var isAuthorized: Bool { auth == .authorized || auth == .limited }
 
     // MARK: Authorization
@@ -148,45 +169,41 @@ final class LibraryStore: ObservableObject {
         duplicateGroups = filterGroups(duplicateGroups, existing: existing, dup: true)
         similarGroups = filterGroups(similarGroups, existing: existing, dup: false)
 
+        // Results of the previous scan come from the cache and must not wait for the sizes.
+        if hasScannedBefore, scanCancel == nil { startScan() }
         await computeSizes()
-
-        if UserDefaults.standard.bool(forKey: "didScan"), scanCancel == nil {
-            startScan()
-        }
+        if scanState == .done { await regroup() }   // sizes help to choose between equal copies
     }
 
     private func computeSizes() async {
         let box = AssetBox(assets: photos + videos)
-        let known = sizes
-        let knownPaired = pairedVideoSizes
-        let liveIds = Set(livePhotos.map(\.localIdentifier))
-
-        let result = await Task.detached(priority: .utility) { () -> SizeResult in
-            var s: [String: Int64] = [:]
-            var p: [String: Int64] = [:]
-            s.reserveCapacity(box.assets.count)
+        let result = await Task.detached(priority: .utility) { () -> [String: SizeEntry] in
+            let known = SizeEntry.load()
+            var out: [String: SizeEntry] = [:]
+            out.reserveCapacity(box.assets.count)
+            var fresh = 0
             for a in box.assets {
                 let id = a.localIdentifier
-                if let k = known[id] {
-                    s[id] = k
-                    if let kp = knownPaired[id] { p[id] = kp }
+                let mod = a.modificationDate?.timeIntervalSince1970 ?? 0
+                if let k = known[id], k.mod == mod, k.size > 0 {
+                    out[id] = k
                     continue
                 }
-                var total: Int64 = 0
-                var paired: Int64 = 0
+                var e = SizeEntry(mod: mod, size: 0, paired: 0)
                 for r in PHAssetResource.assetResources(for: a) {
                     let v = (r.value(forKey: "fileSize") as? NSNumber)?.int64Value ?? 0
-                    total += v
-                    if r.type == .pairedVideo || r.type == .fullSizePairedVideo { paired += v }
+                    e.size += v
+                    if r.type == .pairedVideo || r.type == .fullSizePairedVideo { e.paired += v }
                 }
-                s[id] = total
-                if liveIds.contains(id) { p[id] = paired }
+                out[id] = e
+                fresh += 1
             }
-            return SizeResult(sizes: s, paired: p)
+            if fresh > 0 || known.count != out.count { SizeEntry.save(out) }
+            return out
         }.value
 
-        sizes = result.sizes
-        pairedVideoSizes = result.paired
+        sizes = result.mapValues(\.size)
+        pairedVideoSizes = result.filter { $0.value.paired > 0 }.mapValues(\.paired)
         sizesReady = true
         videos = sortedBySize(videos)
     }

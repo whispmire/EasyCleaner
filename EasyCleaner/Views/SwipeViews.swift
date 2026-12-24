@@ -8,7 +8,7 @@ struct MonthsView: View {
     var body: some View {
         List {
             Section {
-                SectionHeader(glyph: .months, title: "Разбор по месяцам", text: "Влево — к удалению, вправо — оставить.")
+                SectionHeader(glyph: .months, title: "Разбор по месяцам", text: "Влево — к удалению, вправо — оставить. Подтверждение одно, в конце.")
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
             }
@@ -23,8 +23,6 @@ struct MonthsView: View {
                     }
                     .listRowBackground(Color.white.opacity(0.04))
                 }
-            } footer: {
-                Text("Листайте фото месяца: влево — удалить, вправо — оставить. Удаление произойдёт в конце, одним подтверждением.")
             }
         }
         .scrollContentBackground(.hidden)
