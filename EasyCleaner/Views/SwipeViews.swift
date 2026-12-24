@@ -92,7 +92,7 @@ struct SwipeReviewView: View {
                     roundButton("xmark", .red, size: 64) { decide(delete: true) }
                     roundButton("arrow.uturn.backward", .gray, size: 48) { undo() }
                         .disabled(history.isEmpty)
-                    roundButton("heart.fill", .green, size: 64) { decide(delete: false) }
+                    roundButton("checkmark", .green, size: 64) { decide(delete: false) }
                 }
                 .padding(.bottom, 8)
             } else {

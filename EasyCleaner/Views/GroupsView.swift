@@ -1,13 +1,12 @@
 import Photos
 import SwiftUI
 
-/// Duplicates / similar photos, grouped; the best shot of each group is kept by default.
+/// Duplicates / similar photos, grouped. Nothing is selected until the user asks for it.
 struct GroupsView: View {
     let duplicates: Bool
     @EnvironmentObject private var store: LibraryStore
     @State private var selection = Set<String>()
-    @State private var didInit = false
-    @State private var preview: PreviewItem?
+    @State private var opened: OpenedShot?
     @State private var deleting = false
 
     private var groups: [AssetGroup] { duplicates ? store.duplicateGroups : store.similarGroups }
@@ -25,7 +24,7 @@ struct GroupsView: View {
                     LazyVStack(spacing: 12) {
                         summary
                         ForEach(groups) { group in
-                            GroupCard(group: group, selection: $selection) { preview = PreviewItem(asset: $0) }
+                            GroupCard(group: group, selection: $selection) { opened = OpenedShot(group: group, id: $0.localIdentifier) }
                         }
                     }
                     .padding(16)
@@ -56,15 +55,9 @@ struct GroupsView: View {
                 }
             }
         }
-        .sheet(item: $preview) { AssetPreview(asset: $0.asset) }
-        .onAppear { initSelectionIfNeeded() }
+        .sheet(item: $opened) { ShotViewer(group: $0.group, current: $0.id, selection: $selection) }
         .onChange(of: groups.count) { _ in
-            if !didInit {
-                initSelectionIfNeeded()
-            } else {
-                let valid = Set(groups.flatMap { $0.assets.map(\.localIdentifier) })
-                selection.formIntersection(valid)
-            }
+            selection.formIntersection(groups.flatMap { $0.assets.map(\.localIdentifier) })
         }
     }
 
@@ -84,13 +77,6 @@ struct GroupsView: View {
         }
         .padding(16)
         .card()
-    }
-
-    /// Preselect the extras once groups are available (the scan may finish after the screen opens).
-    private func initSelectionIfNeeded() {
-        guard !didInit, !groups.isEmpty else { return }
-        selectRecommended()
-        didInit = true
     }
 
     private func selectRecommended() {
@@ -142,6 +128,10 @@ private struct GroupCard: View {
                 }
                 .font(.caption.weight(.semibold))
             }
+            if !group.reasons.isEmpty {
+                Label("Лучшее: " + group.reasons.joined(separator: ", "), systemImage: "star.fill")
+                    .font(.caption).foregroundColor(.green)
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(group.assets, id: \.localIdentifier) { asset in
@@ -160,5 +150,62 @@ private struct GroupCard: View {
         }
         .padding(12)
         .card()
+        .contextMenu {
+            Button { store.keepGroup(group) } label: { Label("Оставить все, не предлагать", systemImage: "hand.raised") }
+        }
+    }
+}
+
+struct OpenedShot: Identifiable {
+    let group: AssetGroup
+    let id: String
+}
+
+/// Full-screen paging through one group, to compare the shots before deciding.
+struct ShotViewer: View {
+    let group: AssetGroup
+    @State var current: String
+    @Binding var selection: Set<String>
+    @EnvironmentObject private var store: LibraryStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            TabView(selection: $current) {
+                ForEach(group.assets, id: \.localIdentifier) { asset in
+                    AssetImageView(asset: asset, pixelSide: 2400, contentMode: .fit)
+                        .tag(asset.localIdentifier)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .background(Color.black.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
+                    if current == group.bestId {
+                        Label(group.reasons.isEmpty ? "Лучшее" : "Лучшее: " + group.reasons.joined(separator: ", "),
+                              systemImage: "star.fill")
+                            .font(.subheadline.weight(.semibold)).foregroundColor(.green)
+                    }
+                    BottomBar {
+                        let marked = selection.contains(current)
+                        BarButton(title: marked ? "Не удалять" : "Отметить к удалению",
+                                  color: marked ? .gray : .red) {
+                            if marked { selection.remove(current) } else { selection.insert(current) }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("\((group.assets.firstIndex { $0.localIdentifier == current } ?? 0) + 1) из \(group.assets.count)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Оставить все") {
+                        store.keepGroup(group)
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) { Button("Готово") { dismiss() } }
+            }
+        }
     }
 }

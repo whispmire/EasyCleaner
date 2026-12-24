@@ -1,6 +1,7 @@
 import AVFoundation
 import Photos
 import UIKit
+import VideoToolbox
 
 enum CompressionQuality: String, CaseIterable, Identifiable {
     case high, medium, low
@@ -17,7 +18,7 @@ enum CompressionQuality: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .high: return "до 1080p · почти без потерь"
+        case .high: return "до 1080p · разница почти незаметна"
         case .medium: return "до 720p · хорошо для телефона"
         case .low: return "до 540p · максимальная экономия"
         }
@@ -52,7 +53,7 @@ enum CompressionQuality: String, CaseIterable, Identifiable {
 }
 
 enum CompressionError: LocalizedError {
-    case loadFailed, noVideoTrack, cannotRead, cannotWrite, failed
+    case loadFailed, noVideoTrack, cannotRead, cannotWrite, failed, badResult, noSpace
 
     var errorDescription: String? {
         switch self {
@@ -61,6 +62,8 @@ enum CompressionError: LocalizedError {
         case .cannotRead: return "Не удалось прочитать видео"
         case .cannotWrite: return "Не удалось записать видео"
         case .failed: return "Ошибка сжатия"
+        case .badResult: return "Сжатый файл не прошёл проверку, оригинал не тронут"
+        case .noSpace: return "Не хватает свободного места"
         }
     }
 }
@@ -73,6 +76,13 @@ struct CompressionPlan {
 
 enum VideoCompressor {
     static let audioBitrate = 128_000
+
+    /// Why a video is left alone, or nil when it can be compressed.
+    static func skipReason(_ asset: PHAsset) -> String? {
+        if asset.mediaSubtypes.contains(.videoHighFrameRate) { return "Замедленное: сжатие убрало бы эффект" }
+        if asset.mediaSubtypes.contains(.videoCinematic) { return "Киноэффект: сжатие убрало бы настройку фокуса" }
+        return nil
+    }
 
     static func plan(displaySize: CGSize, sourceBitrate: Double, quality: CompressionQuality) -> CompressionPlan {
         let w = max(displaySize.width, 2), h = max(displaySize.height, 2)
@@ -111,15 +121,23 @@ enum VideoCompressor {
         }
     }
 
-    /// Re-encodes the video to HEVC. Returns the URL of a temporary .mov file.
-    static func compress(asset: PHAsset, sourceBytes: Int64, quality: CompressionQuality,
+    /// Re-encodes the video to HEVC into a temporary .mov file, keeping HDR. The library is not touched.
+    /// `limit`: only the first seconds, for a trial.
+    static func compress(asset: PHAsset, sourceBytes: Int64, quality: CompressionQuality, limit: Double? = nil,
                          cancel: CancelFlag, progress: @escaping (Double) -> Void) async throws -> URL {
+        let expected = estimate(asset: asset, sourceBytes: sourceBytes, quality: quality)
+        guard limit != nil || StorageInfo.current().free > expected + 200_000_000 else { throw CompressionError.noSpace }
         let avAsset = try await loadAVAsset(asset)
         guard let videoTrack = try await avAsset.loadTracks(withMediaType: .video).first else {
             throw CompressionError.noVideoTrack
         }
         let audioTracks = try await avAsset.loadTracks(withMediaType: .audio)
-        let duration = try await avAsset.load(.duration)
+        let fullDuration = try await avAsset.load(.duration)
+        let duration = limit.map { CMTimeMinimum(fullDuration, CMTime(seconds: $0, preferredTimescale: 600)) } ?? fullDuration
+        let hdr = try await !avAsset.loadTracks(withMediaCharacteristic: .containsHDRVideo).isEmpty
+        let primaries = hdr ? AVVideoColorPrimaries_ITU_R_2020 : AVVideoColorPrimaries_ITU_R_709_2
+        let transfer = hdr ? AVVideoTransferFunction_ITU_R_2100_HLG : AVVideoTransferFunction_ITU_R_709_2
+        let matrix = hdr ? AVVideoYCbCrMatrix_ITU_R_2020 : AVVideoYCbCrMatrix_ITU_R_709_2
         let (naturalSize, transform, nominalFPS, dataRate) = try await videoTrack.load(
             .naturalSize, .preferredTransform, .nominalFrameRate, .estimatedDataRate)
 
@@ -140,11 +158,11 @@ enum VideoCompressor {
         let composition = AVMutableVideoComposition()
         composition.renderSize = CGSize(width: outPlan.width, height: outPlan.height)
         composition.frameDuration = CMTime(value: 1, timescale: fps)
-        composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
-        composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
-        composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
+        composition.colorPrimaries = primaries
+        composition.colorTransferFunction = transfer
+        composition.colorYCbCrMatrix = matrix
         let instruction = AVMutableVideoCompositionInstruction()
-        instruction.timeRange = CMTimeRange(start: .zero, duration: duration)
+        instruction.timeRange = CMTimeRange(start: .zero, duration: fullDuration)
         let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: videoTrack)
         layer.setTransform(layerTransform, at: .zero)
         instruction.layerInstructions = [layer]
@@ -153,9 +171,11 @@ enum VideoCompressor {
         // Reader
         let reader: AVAssetReader
         do { reader = try AVAssetReader(asset: avAsset) } catch { throw CompressionError.cannotRead }
+        if limit != nil { reader.timeRange = CMTimeRange(start: .zero, duration: duration) }
         let videoOutput = AVAssetReaderVideoCompositionOutput(
             videoTracks: [videoTrack],
-            videoSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
+            videoSettings: [kCVPixelBufferPixelFormatTypeKey as String: hdr
+                ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
         videoOutput.videoComposition = composition
         videoOutput.alwaysCopiesSampleData = false
         guard reader.canAdd(videoOutput) else { throw CompressionError.cannotRead }
@@ -166,24 +186,24 @@ enum VideoCompressor {
         let layoutData = Data(bytes: &stereo, count: MemoryLayout<AudioChannelLayout>.size)
 
         // Writer
-        let outURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString)
-            .appendingPathExtension("mov")
+        let outURL = TempFiles.url(ext: "mov")
         let writer: AVAssetWriter
         do { writer = try AVAssetWriter(outputURL: outURL, fileType: .mov) } catch { throw CompressionError.cannotWrite }
         writer.shouldOptimizeForNetworkUse = true
+        writer.metadata = (try? await avAsset.load(.metadata)) ?? []   // camera, place, date
 
         let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.hevc,
             AVVideoWidthKey: outPlan.width,
             AVVideoHeightKey: outPlan.height,
             AVVideoColorPropertiesKey: [
-                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
-                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
-                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2
+                AVVideoColorPrimariesKey: primaries,
+                AVVideoTransferFunctionKey: transfer,
+                AVVideoYCbCrMatrixKey: matrix
             ],
             AVVideoCompressionPropertiesKey: [
                 AVVideoAverageBitRateKey: outPlan.videoBitrate,
+                AVVideoProfileLevelKey: (hdr ? kVTProfileLevel_HEVC_Main10_AutoLevel : kVTProfileLevel_HEVC_Main_AutoLevel) as String,
                 AVVideoExpectedSourceFrameRateKey: Int(fps),
                 AVVideoMaxKeyFrameIntervalKey: Int(fps) * 2
             ]
@@ -236,6 +256,7 @@ enum VideoCompressor {
                           duration: seconds, cancel: cancel, progress: progress)
         do {
             try await job.run()
+            try await verify(outURL, seconds: seconds, plan: outPlan, audio: !audioTracks.isEmpty, hdr: hdr)
         } catch {
             try? FileManager.default.removeItem(at: outURL)
             throw error
@@ -243,19 +264,30 @@ enum VideoCompressor {
         return outURL
     }
 
-    /// Adds the compressed file to the library, keeping date, location and favourite flag.
+    /// The result must be complete before the original may be offered for deletion.
+    private static func verify(_ url: URL, seconds: Double, plan: CompressionPlan, audio: Bool, hdr: Bool) async throws {
+        let out = AVURLAsset(url: url)
+        let length = try await out.load(.duration).seconds
+        guard abs(length - seconds) <= max(0.5, seconds * 0.01),
+              let track = try await out.loadTracks(withMediaType: .video).first else { throw CompressionError.badResult }
+        let size = try await track.load(.naturalSize)
+        let hasAudio = try await !out.loadTracks(withMediaType: .audio).isEmpty
+        let isHDR = try await !out.loadTracks(withMediaCharacteristic: .containsHDRVideo).isEmpty
+        guard Int(size.width) == plan.width, Int(size.height) == plan.height, hasAudio == audio, isHDR == hdr
+        else { throw CompressionError.badResult }
+        // The last second must decode, not only be listed in the header.
+        let frames = AVAssetImageGenerator(asset: out)
+        frames.requestedTimeToleranceBefore = CMTime(seconds: 1, preferredTimescale: 600)
+        guard (try? await frames.image(at: CMTime(seconds: max(0, length - 0.2), preferredTimescale: 600))) != nil
+        else { throw CompressionError.badResult }
+    }
+
     static func saveToLibrary(url: URL, original: PHAsset) async throws {
-        let creationDate = original.creationDate
-        let location = original.location
-        let favorite = original.isFavorite
-        try await PHPhotoLibrary.shared().performChanges {
-            let request = PHAssetCreationRequest.forAsset()
-            let opts = PHAssetResourceCreationOptions()
-            opts.shouldMoveFile = true
-            request.addResource(with: .video, fileURL: url, options: opts)
-            request.creationDate = creationDate
-            request.location = location
-            request.isFavorite = favorite
+        do {
+            try await LibraryGuard.saveCopy(of: original, file: url, type: .video)
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            throw error
         }
     }
 

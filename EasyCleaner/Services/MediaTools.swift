@@ -10,6 +10,7 @@ enum MediaError: LocalizedError {
 enum LivePhotoConverter {
     /// Saves the still image of a Live Photo as a new photo (date, location, favourite kept).
     static func convertToStill(_ asset: PHAsset) async throws {
+        guard !LibraryGuard.isOn else { throw GuardError.locked }
         let resources = PHAssetResource.assetResources(for: asset)
         guard let photo = resources.first(where: { $0.type == .fullSizePhoto })
                 ?? resources.first(where: { $0.type == .photo })
@@ -17,9 +18,7 @@ enum LivePhotoConverter {
 
         var ext = (photo.originalFilename as NSString).pathExtension
         if ext.isEmpty { ext = "heic" }
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString)
-            .appendingPathExtension(ext)
+        let url = TempFiles.url(ext: ext)
 
         let opts = PHAssetResourceRequestOptions()
         opts.isNetworkAccessAllowed = true
@@ -29,19 +28,8 @@ enum LivePhotoConverter {
             }
         }
 
-        let creationDate = asset.creationDate
-        let location = asset.location
-        let favorite = asset.isFavorite
         do {
-            try await PHPhotoLibrary.shared().performChanges {
-                let request = PHAssetCreationRequest.forAsset()
-                let o = PHAssetResourceCreationOptions()
-                o.shouldMoveFile = true
-                request.addResource(with: .photo, fileURL: url, options: o)
-                request.creationDate = creationDate
-                request.location = location
-                request.isFavorite = favorite
-            }
+            try await LibraryGuard.saveCopy(of: asset, file: url, type: .photo)
         } catch {
             try? FileManager.default.removeItem(at: url)
             throw error

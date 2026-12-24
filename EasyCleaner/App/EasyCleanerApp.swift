@@ -29,7 +29,18 @@ struct RootView: View {
                 DeniedView()
             }
         }
+        .alert("Включена защита галереи", isPresented: $store.showLockedAlert) {
+            Button("Понятно", role: .cancel) {}
+        } message: {
+            Text("Ничего не изменено. Чтобы удалять и сжимать, выключите защиту на главном экране.")
+        }
+        .alert("Не удалось удалить", isPresented: Binding(get: { store.lastError != nil }, set: { if !$0 { store.lastError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(store.lastError ?? "")
+        }
         .task {
+            TempFiles.cleanUp()
             if SelfTest.enabled && !store.isAuthorized {
                 await store.requestAccess()
                 if !store.isAuthorized { SelfTest.writeFailure(auth: store.auth.rawValue) }

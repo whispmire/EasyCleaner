@@ -82,6 +82,7 @@ struct LivePhotosView: View {
     @State private var working = false
     @State private var progressText = ""
     @State private var resultText: String?
+    @State private var confirmConvert = false
 
     private var assets: [PHAsset] { store.livePhotos }
 
@@ -137,7 +138,7 @@ struct LivePhotosView: View {
                 BottomBar {
                     BarButton(title: "В фото", subtitle: "−\(formatBytes(selectedPairedBytes))",
                               color: Theme.accent, enabled: !selection.isEmpty, busy: working) {
-                        convert()
+                        if store.protectionOn { store.showLockedAlert = true } else { confirmConvert = true }
                     }
                     BarButton(title: "Удалить", subtitle: formatBytes(store.bytes(ids: selection)),
                               enabled: !selection.isEmpty, busy: false) {
@@ -152,6 +153,12 @@ struct LivePhotosView: View {
             if working {
                 ProgressOverlay(text: progressText)
             }
+        }
+        .confirmationDialog("Превратить \(selection.count) Live Photo в обычные фото?", isPresented: $confirmConvert,
+                            titleVisibility: .visible) {
+            Button("Превратить") { convert() }
+        } message: {
+            Text("Сначала сохранятся обычные копии. Потом iOS отдельно спросит, удалять ли оригиналы.")
         }
         .alert("Готово", isPresented: Binding(get: { resultText != nil }, set: { if !$0 { resultText = nil } })) {
             Button("OK", role: .cancel) {}

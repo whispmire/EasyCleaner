@@ -70,6 +70,17 @@ jobs:
             --title "EasyCleaner (build ${{ github.run_number }})" \
             --notes "Неподписанный IPA для установки через SideStore / AltStore. Коммит ${{ github.sha }}."
 
+  vision:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vision distances on real photos
+        run: |
+          python3 -m venv v && v/bin/pip -q install scikit-image pillow
+          v/bin/python tools/vision_photos.py vphotos
+          swiftc -O tools/visioncheck.swift -o visioncheck && ./visioncheck vphotos
+
   selftest:
     runs-on: macos-15
     timeout-minutes: 40
@@ -98,7 +109,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test -project EasyCleaner.xcodeproj -scheme EasyCleaner \
-            -destination "id=$UDID" -derivedDataPath dd 2>&1 | tee uitest.log \
+            -only-testing:EasyCleanerUITests/GrantPhotosUITests -destination "id=$UDID" -derivedDataPath dd 2>&1 | tee uitest.log \
             | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)|\*\* " || true
           grep -q "TEST SUCCEEDED" uitest.log
 
@@ -123,12 +134,22 @@ jobs:
             xcrun simctl launch "$UDID" com.easycleaner.app "$@"
             sleep 14
           }
+          xcrun simctl io "$UDID" screenshot shots/01_home.png
           shoot -route duplicates;  xcrun simctl io "$UDID" screenshot shots/02_duplicates.png
           shoot -route similar;     xcrun simctl io "$UDID" screenshot shots/03_similar.png
           shoot -route videos;      xcrun simctl io "$UDID" screenshot shots/04_videos.png
           shoot -compressSheet;     xcrun simctl io "$UDID" screenshot shots/05_compress.png
           shoot -route months;      xcrun simctl io "$UDID" screenshot shots/06_months.png
           shoot -route live;        xcrun simctl io "$UDID" screenshot shots/07_live.png
+
+      - name: Safety test (real delete buttons)
+        run: |
+          set -o pipefail
+          xcodebuild test -project EasyCleaner.xcodeproj -scheme EasyCleaner -resultBundlePath safety.xcresult \
+            -only-testing:EasyCleanerUITests/SafetyUITests -destination "id=$UDID" -derivedDataPath dd 2>&1 | tee safety.log \
+            | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)" || true
+          xcrun xcresulttool export attachments --path safety.xcresult --output-path shots/safety || true
+          grep -q "TEST SUCCEEDED" safety.log
 
       - name: Upload results
         if: always()
@@ -139,8 +160,10 @@ jobs:
             shots/
             selftest.json
             uitest.log
+            safety.log
 
       - name: Check results
+        if: always()
         run: |
           python3 - <<'PY'
           import json
@@ -149,9 +172,14 @@ jobs:
           if not r.get("finished"): problems.append("not finished")
           if r.get("scanState") != "done": problems.append("scan not done")
           if r.get("photos", 0) < 7: problems.append("photos not imported")
-          if not r.get("duplicateGroups"): problems.append("no duplicate group found")
-          if not r.get("similarGroups"): problems.append("no similar group found")
-          if any(n > 4 for n in r.get("similarGroups", [])): problems.append("similar group too large (unrelated photos merged)")
+          num = lambda groups: sorted(sorted(n[:2] for n in g) for g in groups)
+          if num(r.get("duplicateGroups", [])) != [["02", "05", "13"]]: problems.append("duplicates: " + str(r.get("duplicateGroups")))
+          if num(r.get("similarGroups", [])) != [["02", "03", "04", "05"], ["10", "11", "12"]]: problems.append("similar: " + str(r.get("similarGroups")))
+          if any(b.startswith("12") for b in r.get("similarBest", [])): problems.append("blurred shot chosen as best")
+          if r.get("duplicateBest", ["?"])[0][:2] not in ("02", "05"): problems.append("small copy chosen as best")
+          for key, want in {"protectionDefault": True, "lockedDelete": False, "lockedSave": False, "lockedUnchanged": True, "hdrKept": True}.items():
+              if r.get(key) != want: problems.append(f"{key} = {r.get(key)} {r.get('hdrError', '')}")
+          if not 1.5 < r.get("trialSeconds", 0) < 2.5: problems.append("trial length " + str(r.get("trialSeconds")))
           if "videoError" in r: problems.append("video error: " + r["videoError"])
           if not r.get("videoOutBytes"): problems.append("no compressed video")
           elif r["videoOutBytes"] >= r.get("videoSourceBytes", 0): problems.append("video not smaller")

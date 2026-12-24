@@ -49,8 +49,30 @@ enum SelfTest {
         }
         report["scanState"] = store.scanState == .done ? "done" : "not finished"
         report["scanSeconds"] = Date().timeIntervalSince(started)
-        report["duplicateGroups"] = store.duplicateGroups.map { $0.assets.count }
-        report["similarGroups"] = store.similarGroups.map { $0.assets.count }
+        func names(_ groups: [AssetGroup]) -> [[String]] { groups.map { $0.assets.map(\.debugName) } }
+        func best(_ groups: [AssetGroup]) -> [String] {
+            groups.map { g in g.assets.first { $0.localIdentifier == g.bestId }?.debugName ?? "?" }
+        }
+        report["duplicateGroups"] = names(store.duplicateGroups)
+        report["similarGroups"] = names(store.similarGroups)
+        report["duplicateBest"] = best(store.duplicateGroups)
+        report["similarBest"] = best(store.similarGroups)
+        report["similarReasons"] = store.similarGroups.map(\.reasons)
+        report["unread"] = store.unreadCount
+
+        // Protection is on by default and must refuse every change.
+        let before = PHAsset.fetchAssets(with: nil).count
+        report["protectionDefault"] = store.protectionOn
+        report["lockedDelete"] = await store.delete(store.photos)
+        store.showLockedAlert = false
+        if let photo = store.photos.first {
+            do {
+                try await LivePhotoConverter.convertToStill(photo)
+                report["lockedSave"] = true
+            } catch { report["lockedSave"] = false }
+        }
+        report["lockedUnchanged"] = PHAsset.fetchAssets(with: nil).count == before
+        store.protectionOn = false
         report["reclaimableBytes"] = store.reclaimableBytes
         report["distances"] = await store.debugDistances()
         report["revision"] = SimilarityScanner.revision
@@ -80,6 +102,19 @@ enum SelfTest {
                 report["videoError"] = "\(error)"
             }
         }
+
+        // HDR must stay HDR.
+        if let hdr = store.videos.first(where: { $0.debugName.hasPrefix("09_") }) {
+            do {
+                let url = try await VideoCompressor.compress(asset: hdr, sourceBytes: store.size(of: hdr), quality: .medium,
+                                                             limit: 2, cancel: CancelFlag()) { _ in }
+                let out = AVURLAsset(url: url)
+                report["hdrKept"] = try await !out.loadTracks(withMediaCharacteristic: .containsHDRVideo).isEmpty
+                report["trialSeconds"] = try await out.load(.duration).seconds
+                try? FileManager.default.removeItem(at: url)
+            } catch { report["hdrError"] = "\(error)" }
+        }
+        store.protectionOn = true
 
         report["finished"] = true
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]

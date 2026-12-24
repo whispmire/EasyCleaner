@@ -16,6 +16,7 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 14) {
+                    ProtectionCard()
                     StorageCard()
                     ScanCard()
                     if store.showRecentlyDeletedTip { RecentlyDeletedTip() }
@@ -244,10 +245,48 @@ struct ScanCard: View {
                 }
                 Text("Дубликаты и похожие фото, кроме лучшего снимка в каждой группе.")
                     .font(.caption).foregroundColor(.secondary)
+                if store.unreadCount > 0 {
+                    Text("Не проверено: \(store.unreadCount). Эти фото есть только в iCloud, приложение их не скачивает.")
+                        .font(.caption).foregroundColor(.orange)
+                }
             }
         }
         .padding(18)
         .card()
+    }
+}
+
+/// Shows whether the library can be changed at all, with the only switch that allows it.
+struct ProtectionCard: View {
+    @EnvironmentObject private var store: LibraryStore
+    @State private var confirm = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: store.protectionOn ? "lock.shield.fill" : "lock.open.fill")
+                .font(.title2)
+                .foregroundColor(store.protectionOn ? .green : .orange)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(store.protectionOn ? "Защита галереи включена" : "Защита выключена").font(.subheadline.bold())
+                Text(store.protectionOn
+                     ? "Можно всё смотреть. Удалить или сжать ничего нельзя."
+                     : "Удаление и сжатие доступны. iOS всё равно спросит перед удалением.")
+                    .font(.caption).foregroundColor(.secondary)
+            }
+            Spacer(minLength: 0)
+            Button(store.protectionOn ? "Выключить" : "Включить") {
+                if store.protectionOn { confirm = true } else { store.protectionOn = true }
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundColor(Theme.accent)
+        }
+        .padding(14)
+        .card()
+        .confirmationDialog("Разрешить удаление и сжатие?", isPresented: $confirm, titleVisibility: .visible) {
+            Button("Разрешить изменения", role: .destructive) { store.protectionOn = false }
+        } message: {
+            Text("Само приложение ничего не удаляет: сначала вы отмечаете фото, потом подтверждаете в окне iOS.")
+        }
     }
 }
 
@@ -369,6 +408,14 @@ struct SettingsView: View {
                     Button("Сканировать заново с нуля", role: .destructive) { confirmReset = true }
                 } footer: {
                     Text("Сбрасывает кэш анализа. Обычно не нужно — новые фото подхватываются автоматически.")
+                }
+
+                if !store.keptGroups.isEmpty {
+                    Section {
+                        Button("Снова показывать скрытые группы (\(store.keptGroups.count))") { store.forgetKeptGroups() }
+                    } footer: {
+                        Text("Группы, для которых вы выбрали «Оставить все».")
+                    }
                 }
 
                 Section("О приложении") {

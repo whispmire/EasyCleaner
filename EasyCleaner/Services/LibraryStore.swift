@@ -12,6 +12,10 @@ struct AssetGroup: Identifiable {
     let id: String
     var assets: [PHAsset]
     var bestId: String
+    var reasons: [String] = []
+
+    /// Stable across launches while the group has the same photos.
+    var key: String { assets.map(\.localIdentifier).sorted().joined(separator: "|") }
 }
 
 struct StorageInfo {
@@ -85,11 +89,22 @@ final class LibraryStore: ObservableObject {
 
     @Published var lastFreedBytes: Int64 = 0
     @Published var showRecentlyDeletedTip = false
+    @Published private(set) var unreadCount = 0
+
+    /// While on, nothing in the photo library can be deleted or added (see LibraryGuard).
+    @Published var protectionOn = LibraryGuard.isOn {
+        didSet { UserDefaults.standard.set(protectionOn, forKey: LibraryGuard.key) }
+    }
+    @Published var showLockedAlert = false
+    @Published var lastError: String?
+
+    /// Groups the user has reviewed and wants to keep as they are.
+    @Published private(set) var keptGroups = Set(UserDefaults.standard.stringArray(forKey: "keptGroups") ?? [])
 
     private let scanner = SimilarityScanner()
     private var scanCancel: CancelFlag?
     private var silentScan = false
-    private var sharpness: [String: Float] = [:]
+    private var quality: [String: ShotQuality] = [:]
     private var lastReload: Date = .distantPast
     private var reloading = false
 
@@ -265,9 +280,10 @@ final class LibraryStore: ObservableObject {
         let result = await Task.detached(priority: .userInitiated) {
             scanner.groups(multiplier: sensitivity, maxGap: gap, existing: existing)
         }.value
-        sharpness = result.sharpness
-        duplicateGroups = result.duplicates.map { makeGroup($0, dup: true) }
-        similarGroups = result.similar.map { makeGroup($0, dup: false) }
+        quality = result.quality
+        unreadCount = result.unread
+        duplicateGroups = result.duplicates.map { makeGroup($0, dup: true) }.filter { !keptGroups.contains($0.key) }
+        similarGroups = result.similar.map { makeGroup($0, dup: false) }.filter { !keptGroups.contains($0.key) }
     }
 
     func debugDistances() async -> [String] {
@@ -287,24 +303,39 @@ final class LibraryStore: ObservableObject {
     // MARK: Groups
 
     private func makeGroup(_ assets: [PHAsset], dup: Bool) -> AssetGroup {
-        let best = assets.max { a, b in isBetter(b, than: a, dup: dup) } ?? assets[0]
-        return AssetGroup(id: assets[0].localIdentifier, assets: assets, bestId: best.localIdentifier)
+        if dup {
+            let best = assets.max { isBetterCopy($1, than: $0) } ?? assets[0]
+            return AssetGroup(id: assets[0].localIdentifier, assets: assets, bestId: best.localIdentifier)
+        }
+        let verdict = ShotRanker.judge(assets.map {
+            ShotRanker.Candidate(quality: quality[$0.localIdentifier], favorite: $0.isFavorite,
+                                 edited: $0.hasAdjustments, pixels: $0.pixelWidth * $0.pixelHeight)
+        })
+        return AssetGroup(id: assets[0].localIdentifier, assets: assets,
+                          bestId: assets[verdict.best].localIdentifier, reasons: verdict.reasons)
     }
 
-    private func isBetter(_ a: PHAsset, than b: PHAsset, dup: Bool) -> Bool {
+    /// Copies show the same picture: keep the favourite, then the largest, then the oldest.
+    private func isBetterCopy(_ a: PHAsset, than b: PHAsset) -> Bool {
         if a.isFavorite != b.isFavorite { return a.isFavorite }
-        let pa = a.pixelWidth * a.pixelHeight
-        let pb = b.pixelWidth * b.pixelHeight
-        if dup {
-            if pa != pb { return pa > pb }
-            let sa = size(of: a), sb = size(of: b)
-            if sa != sb { return sa > sb }
-            return (a.creationDate ?? .distantFuture) < (b.creationDate ?? .distantFuture)
-        }
-        let ha = sharpness[a.localIdentifier] ?? 0
-        let hb = sharpness[b.localIdentifier] ?? 0
-        if abs(ha - hb) > max(ha, hb) * 0.05 { return ha > hb }
-        return pa > pb
+        let pa = a.pixelWidth * a.pixelHeight, pb = b.pixelWidth * b.pixelHeight
+        if pa != pb { return pa > pb }
+        let sa = size(of: a), sb = size(of: b)
+        if sa != sb { return sa > sb }
+        return (a.creationDate ?? .distantFuture) < (b.creationDate ?? .distantFuture)
+    }
+
+    /// "Keep all": hides the group from the results. Nothing changes in the library.
+    func keepGroup(_ group: AssetGroup) {
+        keptGroups.insert(group.key)
+        UserDefaults.standard.set(Array(keptGroups), forKey: "keptGroups")
+        duplicateGroups.removeAll { $0.key == group.key }
+        similarGroups.removeAll { $0.key == group.key }
+    }
+
+    func forgetKeptGroups() {
+        keptGroups = []
+        UserDefaults.standard.removeObject(forKey: "keptGroups")
     }
 
     private func filterGroups(_ groups: [AssetGroup], existing: Set<String>, dup: Bool) -> [AssetGroup] {
@@ -324,10 +355,14 @@ final class LibraryStore: ObservableObject {
         guard !assets.isEmpty else { return false }
         let freed = bytes(assets)
         do {
-            try await PHPhotoLibrary.shared().performChanges {
-                PHAssetChangeRequest.deleteAssets(assets as NSArray)
-            }
+            try await LibraryGuard.change { PHAssetChangeRequest.deleteAssets(assets as NSArray) }
+        } catch GuardError.locked {
+            showLockedAlert = true
+            return false
+        } catch let error as PHPhotosError where error.code == .userCancelled {
+            return false
         } catch {
+            lastError = error.localizedDescription
             return false
         }
         removeLocal(Set(assets.map(\.localIdentifier)))

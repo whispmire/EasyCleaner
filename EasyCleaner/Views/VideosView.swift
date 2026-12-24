@@ -1,3 +1,4 @@
+import AVKit
 import Photos
 import SwiftUI
 
@@ -113,6 +114,9 @@ private struct VideoRow: View {
                 Text(formatBytes(size)).font(.headline)
                 Text("\(formatDuration(video.duration)) · \(video.pixelWidth)×\(video.pixelHeight)")
                     .font(.caption).foregroundColor(.secondary)
+                if let why = VideoCompressor.skipReason(video) {
+                    Text(why).font(.caption2).foregroundColor(.orange)
+                }
                 if let d = video.creationDate {
                     Text(d.formatted(date: .abbreviated, time: .omitted))
                         .font(.caption2).foregroundColor(.secondary)
@@ -131,17 +135,22 @@ struct CompressView: View {
     @EnvironmentObject private var store: LibraryStore
     @Environment(\.dismiss) private var dismiss
     @State private var quality: CompressionQuality = .high
-    @State private var deleteOriginals = true
+    @State private var deleteOriginals = false
+    @State private var trial: Trial?
+    @State private var trialRunning = false
     @State private var running = false
     @State private var currentIndex = 0
     @State private var progress = 0.0
     @State private var cancel = CancelFlag()
     @State private var result: String?
+    @State private var resultTitle = "Сжатие завершено"
 
-    private var sourceBytes: Int64 { store.bytes(assets) }
+    /// Slow-motion and cinematic clips are left alone.
+    private var usable: [PHAsset] { assets.filter { VideoCompressor.skipReason($0) == nil } }
+    private var sourceBytes: Int64 { store.bytes(usable) }
 
     private var estimatedBytes: Int64 {
-        assets.reduce(0) {
+        usable.reduce(0) {
             $0 + VideoCompressor.estimate(asset: $1, sourceBytes: store.size(of: $1), quality: quality)
         }
     }
@@ -163,7 +172,11 @@ struct CompressView: View {
                             .foregroundStyle(Theme.brand)
                     }
                 } header: {
-                    Text("\(assets.count) видео")
+                    Text("\(usable.count) видео")
+                } footer: {
+                    if usable.count < assets.count {
+                        Text("Замедленные и киноэффект не сжимаются: \(assets.count - usable.count).")
+                    }
                 }
 
                 Section {
@@ -186,9 +199,18 @@ struct CompressView: View {
                 }
 
                 Section {
-                    Toggle("Удалить оригиналы", isOn: $deleteOriginals)
+                    Button { startTrial() } label: { Label("Попробовать на 10 секундах", systemImage: "play.rectangle.on.rectangle") }
+                        .disabled(usable.isEmpty)
                 } footer: {
-                    Text("Сжатое видео сохраняется в медиатеку с той же датой и геопозицией. Оригиналы удаляются только после вашего подтверждения и попадают в «Недавно удалённые». Видео, которые почти не уменьшаются, пропускаются.")
+                    Text("Сравните оригинал и сжатое. В галерею ничего не сохраняется.")
+                }
+
+                Section {
+                    Toggle("После сжатия удалить оригиналы", isOn: $deleteOriginals)
+                } footer: {
+                    Text(store.protectionOn
+                         ? "Включена защита галереи: доступна только проба. Отключить защиту можно на главном экране."
+                         : "Сжатое видео сохраняется рядом с той же датой, местом и альбомами. Оригиналы удаляются, только если включить переключатель и подтвердить в окне iOS. Видео, которые почти не уменьшаются, пропускаются.")
                 }
             }
             .navigationTitle("Сжатие видео")
@@ -201,21 +223,22 @@ struct CompressView: View {
             .safeAreaInset(edge: .bottom) {
                 BottomBar {
                     BarButton(title: "Сжать", subtitle: "≈ −\(formatBytes(sourceBytes - estimatedBytes))",
-                              color: Theme.accent, enabled: !assets.isEmpty && !running) {
+                              color: Theme.accent, enabled: !usable.isEmpty && !running && !store.protectionOn) {
                         start()
                     }
                 }
             }
             .overlay {
                 if running {
-                    ProgressOverlay(text: "Видео \(currentIndex + 1) из \(assets.count)",
+                    ProgressOverlay(text: trialRunning ? "Проба, без сохранения" : "Видео \(currentIndex + 1) из \(usable.count)",
                                     progress: progress,
                                     onCancel: { cancel.cancel() })
                 }
             }
-            .alert("Сжатие завершено",
+            .sheet(item: $trial) { TrialView(trial: $0) }
+            .alert(resultTitle,
                    isPresented: Binding(get: { result != nil }, set: { if !$0 { result = nil } })) {
-                Button("OK") { dismiss() }
+                Button("OK") { if resultTitle != "Не получилось" { dismiss() } }
             } message: {
                 Text(result ?? "")
             }
@@ -231,7 +254,32 @@ struct CompressView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private func startTrial() {
+        guard let asset = usable.first else { return }
+        let flag = CancelFlag()
+        cancel = flag
+        running = true
+        trialRunning = true
+        progress = 0
+        Task {
+            do {
+                let url = try await VideoCompressor.compress(
+                    asset: asset, sourceBytes: store.size(of: asset), quality: quality, limit: 10, cancel: flag
+                ) { p in Task { @MainActor in progress = p } }
+                trial = Trial(url: url, asset: asset)
+            } catch is CancellationError {
+            } catch {
+                resultTitle = "Не получилось"
+                result = error.localizedDescription
+            }
+            running = false
+            trialRunning = false
+        }
+    }
+
     private func start() {
+        resultTitle = "Сжатие завершено"
+        let assets = usable
         let flag = CancelFlag()
         cancel = flag
         running = true
@@ -295,6 +343,61 @@ struct CompressView: View {
             if failed > 0 { lines.append("Ошибок: \(failed). \(lastError ?? "")") }
             if flag.isCancelled { lines.append("Остановлено.") }
             result = lines.joined(separator: "\n")
+        }
+    }
+}
+
+struct Trial: Identifiable {
+    let id = UUID()
+    let url: URL
+    let asset: PHAsset
+}
+
+/// Switches between the original and the trial result at the same moment of the video.
+private struct TrialView: View {
+    let trial: Trial
+    @Environment(\.dismiss) private var dismiss
+    @State private var showCompressed = true
+    @State private var original: AVPlayer?
+    @State private var compressed: AVPlayer?
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                Picker("", selection: $showCompressed) {
+                    Text("Оригинал").tag(false)
+                    Text("Сжатое").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                if let player = showCompressed ? compressed : original {
+                    VideoPlayer(player: player)
+                } else {
+                    ProgressView().frame(maxHeight: .infinity)
+                }
+                Text("Первые 10 секунд. Файл пробы удалится, когда закроете окно.")
+                    .font(.caption).foregroundColor(.secondary)
+            }
+            .padding(.vertical, 12)
+            .navigationTitle("Сравнение")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Готово") { dismiss() } } }
+        }
+        .task {
+            compressed = AVPlayer(url: trial.url)
+            compressed?.play()
+            if let item = await ImageLoader.shared.playerItem(for: trial.asset) { original = AVPlayer(playerItem: item) }
+        }
+        .onChange(of: showCompressed) { now in
+            let from = now ? original : compressed, to = now ? compressed : original
+            from?.pause()
+            if let t = from?.currentTime() { to?.seek(to: t, toleranceBefore: .zero, toleranceAfter: .zero) }
+            to?.play()
+        }
+        .onDisappear {
+            original?.pause()
+            compressed?.pause()
+            try? FileManager.default.removeItem(at: trial.url)
         }
     }
 }
