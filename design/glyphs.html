@@ -1,0 +1,35 @@
+<!doctype html><meta charset=utf-8><title>Pick & Zip: знаки разделов</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#07080d;color:#f4f5f8;font:15px -apple-system,"Segoe UI",system-ui;padding:24px;display:flex;gap:28px;flex-wrap:wrap;justify-content:center}
+.phone{width:390px;background:#0b0d14;border:1px solid #1d2030;border-radius:36px;padding:22px 16px}
+.head{display:flex;align-items:center;gap:10px;margin:0 4px 18px}.head img{width:34px}.head b{font-size:20px;letter-spacing:-.2px}
+.sec{font-size:13px;color:#8a8f9f;margin:18px 6px 8px}
+.list{background:#13161f;border-radius:18px;overflow:hidden}.row{display:flex;align-items:center;gap:14px;padding:11px 14px;cursor:pointer}.row+.row{border-top:1px solid #1e2230}
+.row div{flex:1}.row small{color:#8a8f9f;display:block;margin-top:2px;font-size:13px}.row span{color:#c9ccd6;font-variant-numeric:tabular-nums;font-size:14px}
+.sum{background:#13161f;border-radius:18px;padding:18px}.sum p{margin:0;color:#8a8f9f}.sum strong{font-size:38px;letter-spacing:-1px;font-weight:650;display:block;margin:2px 0 6px}
+#big{display:grid;grid-template-columns:repeat(2,190px);gap:14px;align-content:start}#big div{background:#13161f;border-radius:22px;text-align:center;padding:10px 0 14px;color:#8a8f9f;font-size:13px;cursor:pointer}</style>
+<div class=phone><div class=head><img src=../EasyCleaner/Assets.xcassets/Logo.imageset/logo.png><b>Pick & Zip</b></div>
+<div class=sum><p>Можно освободить</p><strong>4,8 ГБ</strong><p>Пример. Дубликаты и похожие, кроме лучшего кадра</p></div>
+<div class=sec>Фото</div><div class=list id=a></div><div class=sec>Видео</div><div class=list id=b></div><div class=sec>Вручную</div><div class=list id=c></div></div><div id=big></div>
+<script>
+// Same numbers as EasyCleaner/Views/Glyphs.swift. 100 x 100 units, p = 0…1 is the one-time motion.
+const V=["#8f6bff","#5a35e6"],B=["#3d8bff","#1257e6"],LINE="rgba(255,255,255,.34)";
+const mix=(a,b,p)=>a+(b-a)*p;
+function rr(x,y,w,h,r){const q=new Path2D();q.roundRect(x,y,w,h,r);return q}
+function card(c,x,y,w,h,rot,col,{r=11,hills=true,alpha=1}={}){c.save();c.globalAlpha*=alpha;c.translate(x,y);c.rotate(rot);const q=rr(-w/2,-h/2,w,h,r);const g=c.createLinearGradient(-w/2,-h/2,w/2,h/2);g.addColorStop(0,col[0]);g.addColorStop(1,col[1]);c.fillStyle="#13161f";c.lineWidth=5;c.strokeStyle="#13161f";c.stroke(q);c.fillStyle=g;c.fill(q);
+ if(hills){c.clip(q);const X=u=>-w/2+u*w,Y=u=>-h/2+u*h;c.fillStyle="rgba(255,255,255,.30)";c.beginPath();c.moveTo(X(-.05),Y(.86));c.lineTo(X(.2),Y(.62));c.quadraticCurveTo(X(.27),Y(.55),X(.34),Y(.62));c.lineTo(X(.7),Y(1.05));c.lineTo(X(-.05),Y(1.05));c.fill();c.fillStyle="rgba(255,255,255,.92)";c.beginPath();c.moveTo(X(.12),Y(1.05));c.lineTo(X(.58),Y(.50));c.quadraticCurveTo(X(.66),Y(.41),X(.74),Y(.50));c.lineTo(X(1.05),Y(.86));c.lineTo(X(1.05),Y(1.05));c.fill();c.beginPath();c.arc(X(.27),Y(.28),Math.min(w,h)*.075,0,7);c.fill()}c.restore()}
+function ghost(c,x,y,w,h,rot,a=1,dash=[]){c.save();c.globalAlpha*=a;c.translate(x,y);c.rotate(rot);c.setLineDash(dash);c.lineCap="round";c.lineWidth=3;c.strokeStyle=LINE;c.stroke(rr(-w/2,-h/2,w,h,11));c.restore()}
+function tick(c,x,y,r,p){c.save();c.translate(x,y);c.scale(p,p);c.fillStyle="#13161f";c.beginPath();c.arc(0,0,r+3,0,7);c.fill();c.fillStyle="#fff";c.beginPath();c.arc(0,0,r,0,7);c.fill();c.strokeStyle="#1257e6";c.lineWidth=r*.28;c.lineCap=c.lineJoin="round";c.beginPath();c.moveTo(-r*.42,r*.02);c.lineTo(-r*.1,r*.34);c.lineTo(r*.45,-r*.32);c.stroke();c.restore()}
+const G={
+duplicates:(c,p)=>{ghost(c,mix(46,61,p),mix(54,39,p),54,54,0);card(c,mix(50,42,p),mix(50,58,p),54,54,0,V)},
+similar:(c,p)=>{ghost(c,mix(50,28,p),mix(52,55,p),42,52,-.24*p,.8);ghost(c,mix(50,72,p),mix(52,55,p),42,52,.24*p,.8);card(c,50,50,46,58,0,V);tick(c,72,76,10,Math.max(0,(p-.55)/.45))},
+screenshots:(c,p)=>{card(c,50,50,40,62,0,B,{r:9});c.strokeStyle=LINE;c.lineWidth=3;c.lineCap=c.lineJoin="round";const d=mix(30,41,p);c.save();c.translate(50,50);for(const[sx,sy]of[[-1,-1],[1,-1],[1,1],[-1,1]]){c.beginPath();c.moveTo(sx*d,sy*(d-13));c.lineTo(sx*d,sy*(d-6));c.quadraticCurveTo(sx*d,sy*d,sx*(d-6),sy*d);c.lineTo(sx*(d-13),sy*d);c.stroke()}c.restore()},
+live:(c,p)=>{c.save();c.translate(50,50);c.lineCap="round";c.strokeStyle=LINE;c.lineWidth=3;c.save();c.rotate(p*1.2);c.setLineDash([.1,8.3776]);c.beginPath();c.arc(0,0,40,0,2*Math.PI);c.stroke();c.restore();c.strokeStyle="#8f6bff";c.beginPath();c.arc(0,0,mix(16,28,p),0,7);c.stroke();const g=c.createLinearGradient(-15,-15,15,15);g.addColorStop(0,V[0]);g.addColorStop(1,V[1]);c.fillStyle=g;c.beginPath();c.arc(0,0,15,0,7);c.fill();c.restore()},
+videos:(c,p)=>{ghost(c,50,50,76,60,0,1,[.1,6.3]);const w=mix(76,50,p),h=mix(60,39,p);const x=mix(50,37,p),y=mix(50,60.5,p);card(c,x,y,w,h,0,B,{hills:false});c.fillStyle=c.strokeStyle="#fff";c.lineWidth=3;c.lineJoin="round";const k=h/39;c.beginPath();c.moveTo(x-4*k,y-7*k);c.lineTo(x-4*k,y+7*k);c.lineTo(x+8*k,y);c.closePath();c.fill();c.stroke()},
+months:(c,p)=>{ghost(c,42,52,48,62,-.05,.9);card(c,mix(42,60,p),mix(52,48,p),48,62,mix(-.05,.2,p),B)},
+clean:(c,p)=>{const g=c.createLinearGradient(15,15,85,85);g.addColorStop(0,V[0]);g.addColorStop(1,B[1]);c.strokeStyle=g;c.lineWidth=5;c.lineCap=c.lineJoin="round";c.beginPath();c.arc(50,50,36,-Math.PI/2,-Math.PI/2+2*Math.PI*Math.max(.001,p));c.stroke();c.strokeStyle="#fff";c.lineWidth=6;c.setLineDash([60*p,60]);c.beginPath();c.moveTo(35,51);c.lineTo(46,62);c.lineTo(66,39);if(p>.02)c.stroke();c.setLineDash([])}};
+const ease=x=>x<.5?4*x**3:1-(-2*x+2)**3/2;
+function mount(cv,n,delay=0){let s=performance.now()+delay;const px=cv.width/100;(function f(){const p=window.P??ease(Math.min(1,Math.max(0,(performance.now()-s)/800)));const c=cv.getContext("2d");c.setTransform(px,0,0,px,0,0);c.clearRect(0,0,100,100);G[n](c,p);requestAnimationFrame(f)})();return()=>s=performance.now()}
+const rows=[["a","duplicates","Дубликаты","12 групп · 19 лишних","640 МБ"],["a","similar","Похожие фото","48 групп · 131 лишнее","1,9 ГБ"],["a","screenshots","Скриншоты","214 шт.","310 МБ"],["a","live","Live Photos","530 шт. · видеочасть","1,1 ГБ"],["b","videos","Сжатие и большие видео","96 видео","22 ГБ"],["c","months","Разбор по месяцам","Влево — удалить, вправо — оставить",""]];
+rows.forEach(([w,n,t,d,s],i)=>{const e=document.createElement("div");e.className="row";e.innerHTML=`<canvas width=156 height=156 style="width:52px"></canvas><div>${t}<small>${d}</small></div><span>${s}</span>`;document.getElementById(w).append(e);e.onmouseenter=mount(e.firstChild,n,i*70)});
+Object.keys(G).forEach(n=>{const e=document.createElement("div");e.innerHTML=`<canvas width=450 height=450 style="width:150px"></canvas><br>${({duplicates:"Дубликаты",similar:"Похожие",screenshots:"Скриншоты",live:"Live Photos",videos:"Видео",months:"По месяцам",clean:"Всё чисто"})[n]}`;big.append(e);e.onclick=e.onmouseenter=mount(e.firstChild,n)});
+</script>

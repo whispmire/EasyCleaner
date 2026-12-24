@@ -16,54 +16,58 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 14) {
-                    BrandHeader()
+                    ScanCard()
                     ProtectionCard()
                     StorageCard()
-                    ScanCard()
                     if store.showRecentlyDeletedTip { RecentlyDeletedTip() }
 
                     sectionHeader("Фото")
-                    NavigationLink(value: Route.duplicates) {
-                        CategoryRow(scene: .duplicates, title: "Дубликаты",
-                                    detail: groupDetail(store.duplicateGroups),
-                                    bytes: scanned ? store.bytes(store.extras(store.duplicateGroups)) : nil)
-                    }
-                    NavigationLink(value: Route.similar) {
-                        CategoryRow(scene: .similar, title: "Похожие фото",
-                                    detail: groupDetail(store.similarGroups),
-                                    bytes: scanned ? store.bytes(store.extras(store.similarGroups)) : nil)
-                    }
-                    NavigationLink(value: Route.screenshots) {
-                        CategoryRow(scene: .screenshots, title: "Скриншоты",
-                                    detail: "\(store.screenshots.count) шт.",
-                                    bytes: store.sizesReady ? store.bytes(store.screenshots) : nil)
-                    }
-                    NavigationLink(value: Route.livePhotos) {
-                        CategoryRow(scene: .live, title: "Live Photos",
-                                    detail: "\(store.livePhotos.count) шт. · видео-часть",
-                                    bytes: store.sizesReady ? store.livePairedBytes : nil)
+                    RowGroup {
+                        NavigationLink(value: Route.duplicates) {
+                            CategoryRow(glyph: .duplicates, title: "Дубликаты", detail: groupDetail(store.duplicateGroups),
+                                        bytes: scanned ? store.bytes(store.extras(store.duplicateGroups)) : nil)
+                        }
+                        RowDivider()
+                        NavigationLink(value: Route.similar) {
+                            CategoryRow(glyph: .similar, title: "Похожие фото", detail: groupDetail(store.similarGroups),
+                                        bytes: scanned ? store.bytes(store.extras(store.similarGroups)) : nil)
+                        }
+                        RowDivider()
+                        NavigationLink(value: Route.screenshots) {
+                            CategoryRow(glyph: .screenshots, title: "Скриншоты", detail: "\(store.screenshots.count) шт.",
+                                        bytes: store.sizesReady ? store.bytes(store.screenshots) : nil)
+                        }
+                        RowDivider()
+                        NavigationLink(value: Route.livePhotos) {
+                            CategoryRow(glyph: .live, title: "Live Photos", detail: "\(store.livePhotos.count) шт. · видеочасть",
+                                        bytes: store.sizesReady ? store.livePairedBytes : nil)
+                        }
                     }
 
                     sectionHeader("Видео")
-                    NavigationLink(value: Route.videos) {
-                        CategoryRow(scene: .videos, title: "Сжатие и большие видео",
-                                    detail: "\(store.videos.count) видео",
-                                    bytes: store.sizesReady ? store.bytes(store.videos) : nil)
+                    RowGroup {
+                        NavigationLink(value: Route.videos) {
+                            CategoryRow(glyph: .videos, title: "Сжатие и большие видео", detail: "\(store.videos.count) видео",
+                                        bytes: store.sizesReady ? store.bytes(store.videos) : nil)
+                        }
                     }
 
-                    sectionHeader("Ручной разбор")
-                    NavigationLink(value: Route.months) {
-                        CategoryRow(scene: .months, title: "Свайпы по месяцам",
-                                    detail: "Влево — удалить, вправо — оставить", bytes: nil)
+                    sectionHeader("Вручную")
+                    RowGroup {
+                        NavigationLink(value: Route.months) {
+                            CategoryRow(glyph: .months, title: "Разбор по месяцам",
+                                        detail: "Влево — удалить, вправо — оставить", bytes: nil)
+                        }
                     }
                 }
-                .buttonStyle(PressableStyle())
+                .buttonStyle(.plain)
                 .padding(16)
             }
             .background(Theme.background.ignoresSafeArea())
             .navigationTitle("Pick & Zip")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) { BrandMark() }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape.fill") }
                 }
@@ -94,7 +98,7 @@ struct HomeView: View {
         case .done:
             let n = groups.count
             let extra = store.extras(groups).count
-            return "\(n) \(plural(n, "группа", "группы", "групп")) · \(extra) лишних"
+            return "\(n) \(plural(n, "группа", "группы", "групп")) · \(extra) \(plural(extra, "лишнее", "лишних", "лишних"))"
         }
     }
 
@@ -113,8 +117,8 @@ struct HomeView: View {
     }
 
     private func sectionHeader(_ text: String) -> some View {
-        Text(text.uppercased())
-            .font(.caption.weight(.bold))
+        Text(text)
+            .font(.footnote.weight(.medium))
             .foregroundColor(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 8)
@@ -122,32 +126,49 @@ struct HomeView: View {
     }
 }
 
+/// Rows of one section share a card.
+struct RowGroup<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 0) { content }
+            .buttonStyle(RowPressStyle())
+            .card()
+            .clipShape(RoundedRectangle(cornerRadius: 20))
+    }
+}
+
+struct RowDivider: View {
+    var body: some View {
+        Rectangle().fill(Color.white.opacity(0.06)).frame(height: 0.5).padding(.leading, 78)
+    }
+}
+
 struct CategoryRow: View {
-    let scene: MascotScene
+    let glyph: Glyph
     let title: String
     let detail: String
     let bytes: Int64?
 
     var body: some View {
         HStack(spacing: 14) {
-            MascotView(scene: scene).frame(width: 62, height: 62)
+            GlyphView(glyph: glyph).frame(width: 50, height: 50)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.headline)
-                Text(detail).font(.subheadline).foregroundColor(.secondary)
+                Text(title).font(.body.weight(.medium))
+                Text(detail).font(.footnote).foregroundColor(.secondary)
             }
             Spacer()
             if let bytes {
                 Text(formatBytes(bytes))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.white.opacity(0.9))
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundColor(.white.opacity(0.8))
             }
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.bold))
                 .foregroundColor(.secondary)
         }
-        .padding(.vertical, 10)
-        .padding(.horizontal, 12)
-        .card()
+        .padding(.vertical, 11)
+        .padding(.horizontal, 14)
         .contentShape(Rectangle())
     }
 }
@@ -200,7 +221,7 @@ struct ScanCard: View {
         VStack(alignment: .leading, spacing: 12) {
             switch store.scanState {
             case .idle:
-                Text("Pick найдёт дубликаты и похожие фото")
+                Text("Найдите дубликаты и похожие фото")
                     .font(.headline)
                 Text("Анализ идёт только на iPhone. Первый раз может занять несколько минут — потом быстро.")
                     .font(.subheadline).foregroundColor(.secondary)
@@ -213,9 +234,8 @@ struct ScanCard: View {
                 }
                 .disabled(store.photos.isEmpty)
             case let .running(p):
-                MascotView(scene: .similar, interactive: true).frame(height: 110).frame(maxWidth: .infinity)
                 HStack {
-                    Text("Pick смотрит фото…").font(.headline)
+                    Text("Сканирование…").font(.headline)
                     Spacer()
                     Text("\(Int(p * 100))%").font(.headline.monospacedDigit())
                 }
@@ -230,8 +250,8 @@ struct ScanCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Можно освободить").font(.subheadline).foregroundColor(.secondary)
                         Text(formatBytes(store.reclaimableBytes))
-                            .font(.system(size: 34, weight: .bold, design: .rounded))
-                            .foregroundStyle(Theme.brand)
+                            .font(.system(size: 38, weight: .semibold))
+                            .monospacedDigit()
                     }
                     Spacer()
                     Button { store.startScan() } label: {
@@ -251,20 +271,6 @@ struct ScanCard: View {
         }
         .padding(18)
         .card()
-    }
-}
-
-struct BrandHeader: View {
-    var body: some View {
-        VStack(spacing: 6) {
-            MascotView(scene: .logo, interactive: true).frame(height: 170)
-            Text("Pick & Zip").font(.system(.largeTitle, design: .rounded).weight(.heavy))
-            Text("Ты создаёшь воспоминания.\nМы освобождаем для них место.")
-                .font(.subheadline).foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, 6)
     }
 }
 
@@ -335,10 +341,10 @@ struct OnboardingView: View {
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
-            BrandHeader()
+            BrandMark(large: true)
             VStack(alignment: .leading, spacing: 14) {
-                feature("photo.stack", "Pick находит дубликаты и лучший кадр")
-                feature("film", "Zip сжимает видео и освобождает место")
+                feature("photo.stack", "Дубликаты и лучший кадр из похожих")
+                feature("film", "Сжатие видео с пробой до сохранения")
                 feature("livephoto", "Live Photo → обычные фото")
                 feature("lock.shield", "Всё на устройстве, без интернета")
             }
@@ -428,8 +434,6 @@ struct SettingsView: View {
                 }
 
                 Section("О приложении") {
-                    Text("Pick находит дубликаты и помогает сохранить лучшие фотографии. Zip сжимает видео и освобождает память.")
-                        .font(.footnote)
                     Text("You make memories. We make room.").font(.footnote.italic()).foregroundColor(.secondary)
                     LabeledContent("Версия",
                                    value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")

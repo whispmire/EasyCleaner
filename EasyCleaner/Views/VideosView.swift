@@ -14,11 +14,11 @@ struct VideosView: View {
     var body: some View {
         Group {
             if videos.isEmpty {
-                EmptyStateView(scene: .videos, title: "Видео нет", text: "В медиатеке не найдено видео.")
+                EmptyStateView(glyph: .videos, title: "Видео нет", text: "В медиатеке не найдено видео.")
             } else {
                 List {
                     Section {
-                        SectionHero(scene: .videos, title: "Zip сожмёт видео", text: "Выберите самые тяжёлые. Сначала можно попробовать без сохранения.")
+                        SectionHeader(glyph: .videos, title: "Сжатие видео", text: "Сначала можно попробовать на 10 секундах, без сохранения.")
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
                     }

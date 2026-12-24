@@ -15,10 +15,10 @@ struct GroupsView: View {
     var body: some View {
         Group {
             if store.scanState != .done && groups.isEmpty {
-                EmptyStateView(scene: .logo, title: "Сначала сканирование",
+                EmptyStateView(glyph: .similar, title: "Сначала сканирование",
                                text: "Вернитесь на главный экран и запустите сканирование.")
             } else if groups.isEmpty {
-                EmptyStateView(scene: .clean, title: "Всё чисто",
+                EmptyStateView(glyph: .clean, title: "Всё чисто",
                                text: duplicates ? "Дубликатов не найдено." : "Похожих фото не найдено.")
             } else {
                 ScrollView {
@@ -79,8 +79,8 @@ struct GroupsView: View {
                     .font(.subheadline).foregroundColor(.secondary)
             }
             Spacer()
-            MascotView(scene: duplicates ? .duplicates : .similar, interactive: true)
-                .frame(width: 104, height: 104)
+            GlyphView(glyph: duplicates ? .duplicates : .similar, replays: true)
+                .frame(width: 84, height: 84)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

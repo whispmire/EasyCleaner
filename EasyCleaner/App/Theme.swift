@@ -3,13 +3,13 @@ import SwiftUI
 import UIKit
 
 enum Theme {
-    static let accent = Color(red: 0.42, green: 0.52, blue: 1.0)
+    static let accent = Color(red: 0.30, green: 0.56, blue: 1.0)
     static let purple = Color(red: 0.72, green: 0.40, blue: 1.0)
-    static let card = Color.white.opacity(0.07)
-    static let cardStroke = Color.white.opacity(0.08)
+    static let card = Color(red: 0.075, green: 0.086, blue: 0.122)
+    static let cardStroke = Color.white.opacity(0.05)
 
     static let background = LinearGradient(
-        colors: [Color(red: 0.07, green: 0.08, blue: 0.14), Color(red: 0.02, green: 0.02, blue: 0.05)],
+        colors: [Color(red: 0.043, green: 0.051, blue: 0.078), Color(red: 0.027, green: 0.031, blue: 0.051)],
         startPoint: .top, endPoint: .bottom
     )
 

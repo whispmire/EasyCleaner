@@ -38,6 +38,6 @@
 Mac не нужен: `.github/workflows/build.yml` собирает приложение и проверяет его в симуляторе на тестовых фото из `tests/media`. Тест сам нажимает «Удалить» и проверяет, что без согласия ничего не пропадает. Релиз обновляется с ветки `main`, только если прошли сборка и тесты.
 
 - `design/logo.png` — исходный логотип, `tools/make_icon.py` делает из него иконку.
-- `EasyCleaner/Views/Mascots.swift` — анимированные Pick и Zip, `design/mascots.html` показывает их в браузере.
+- `EasyCleaner/Views/Glyphs.swift` — анимированные знаки разделов, `design/glyphs.html` показывает их в браузере.
 
 Для App Store: название `Pick & Zip – Photo Cleaner`, подзаголовок `Find Duplicates, Shrink Videos`.

@@ -18,10 +18,10 @@ struct AssetGridView: View {
     var body: some View {
         Group {
             if assets.isEmpty {
-                EmptyStateView(scene: .screenshots, title: "Пусто", text: emptyText)
+                EmptyStateView(glyph: .screenshots, title: "Пусто", text: emptyText)
             } else {
                 ScrollView {
-                    SectionHero(scene: .screenshots, title: "\(assets.count) \(plural(assets.count, "скриншот", "скриншота", "скриншотов"))",
+                    SectionHeader(glyph: .screenshots, title: "\(assets.count) \(plural(assets.count, "скриншот", "скриншота", "скриншотов"))",
                                 text: "Старые чеки, карты и переписки. Отметьте ненужные.")
                         .padding(12)
                     LazyVGrid(columns: gridColumns, spacing: 4) {
@@ -95,13 +95,13 @@ struct LivePhotosView: View {
     var body: some View {
         Group {
             if assets.isEmpty {
-                EmptyStateView(scene: .live, title: "Live Photo нет",
+                EmptyStateView(glyph: .live, title: "Live Photo нет",
                                text: "Здесь появятся Live Photo — их можно превратить в обычные фото и сэкономить место.")
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
-                        SectionHero(scene: .live, title: "Zip уберёт видео-часть",
-                                    text: "Останется обычное фото. Дата, место, альбомы и «Избранное» сохранятся.")
+                        SectionHeader(glyph: .live, title: "Live Photo в обычное фото",
+                                    text: "Видеочасть удаляется. Дата, место, альбомы и «Избранное» сохранятся.")
                             .padding(8)
                         LazyVGrid(columns: gridColumns, spacing: 4) {
                             ForEach(assets, id: \.localIdentifier) { asset in

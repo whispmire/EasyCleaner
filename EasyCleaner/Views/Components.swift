@@ -152,14 +152,14 @@ struct BarButton: View {
 
 struct EmptyStateView: View {
     var icon = ""
-    var scene: MascotScene?
+    var glyph: Glyph?
     let title: String
     let text: String
 
     var body: some View {
         VStack(spacing: 12) {
-            if let scene {
-                MascotView(scene: scene, interactive: true).frame(width: 190, height: 190)
+            if let glyph {
+                GlyphView(glyph: glyph, replays: true).frame(width: 128, height: 128)
             } else {
                 Image(systemName: icon)
                     .font(.system(size: 52))

@@ -17,6 +17,12 @@ rgb = np.where(inside[..., None], a[..., :3], spread.clip(0, 255))
 alpha = np.array(core.filter(ImageFilter.GaussianBlur(1.6)))
 logo = Image.fromarray(np.dstack([rgb, alpha]).astype("uint8"), "RGBA")
 logo = logo.crop(logo.getbbox())
+side = max(logo.size)
+mark = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+mark.paste(logo, ((side - logo.width) // 2, (side - logo.height) // 2))
+folder = root / "EasyCleaner/Assets.xcassets/Logo.imageset"
+folder.mkdir(exist_ok=True)
+mark.resize((600, 600), Image.LANCZOS).save(folder / "logo.png")
 
 y, x = np.mgrid[0:S, 0:S] / S
 t = ((x + y) / 2)[..., None]

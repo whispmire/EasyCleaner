@@ -8,7 +8,7 @@ struct MonthsView: View {
     var body: some View {
         List {
             Section {
-                SectionHero(scene: .months, title: "Разберите месяц с Pick", text: "Влево — к удалению, вправо — оставить.")
+                SectionHeader(glyph: .months, title: "Разбор по месяцам", text: "Влево — к удалению, вправо — оставить.")
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
             }
@@ -125,8 +125,8 @@ struct SwipeReviewView: View {
     private var summary: some View {
         VStack(spacing: 18) {
             Spacer()
-            MascotView(scene: marked.isEmpty ? .clean : .months, interactive: true)
-                .frame(width: 190, height: 190)
+            GlyphView(glyph: marked.isEmpty ? .clean : .months, replays: true)
+                .frame(width: 128, height: 128)
             if let finishedText {
                 Text(finishedText).font(.headline).multilineTextAlignment(.center)
             } else if marked.isEmpty {
