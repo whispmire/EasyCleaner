@@ -238,7 +238,7 @@ struct ScanCard: View {
                     Spacer()
                     Text("\(Int(p * 100))%").font(.headline.monospacedDigit())
                 }
-                ProgressView(value: p).tint(Theme.sun)
+                ProgressView(value: p).tint(.white)
                 HStack {
                     Text("Не закрывайте приложение").font(.caption).foregroundColor(.secondary)
                     Spacer()
@@ -264,7 +264,7 @@ struct ScanCard: View {
                     .font(.caption).foregroundColor(.secondary)
                 if store.unreadCount > 0 {
                     Text("Не проверено: \(store.unreadCount). Эти фото есть только в iCloud, приложение их не скачивает.")
-                        .font(.caption).foregroundColor(Theme.sun)
+                        .font(.caption.weight(.semibold))
                 }
             }
         }
@@ -285,7 +285,7 @@ struct ProtectionCard: View {
         HStack(spacing: 12) {
             Image(systemName: store.protectionOn ? "lock.shield.fill" : "lock.open.fill")
                 .font(.title2)
-                .foregroundColor(store.protectionOn ? Theme.ink : Theme.sun)
+                .foregroundColor(Theme.ink)
             VStack(alignment: .leading, spacing: 3) {
                 Text(store.protectionOn ? "Защита галереи включена" : "Защита выключена").font(.subheadline.bold())
                 Text(store.protectionOn
@@ -317,7 +317,7 @@ struct RecentlyDeletedTip: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "trash.circle.fill")
                 .font(.title2)
-                .foregroundColor(Theme.sun)
+                .foregroundColor(Theme.ink)
             VStack(alignment: .leading, spacing: 6) {
                 Text("Удалено ≈ \(formatBytes(store.lastFreedBytes))").font(.subheadline.bold())
                 Text("Файлы лежат в «Недавно удалённых» 30 дней. Чтобы место освободилось сразу, очистите этот альбом в приложении «Фото».")

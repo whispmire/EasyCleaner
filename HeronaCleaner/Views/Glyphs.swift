@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// Section pictograms cut from the logo itself: the slanted photo with mountains, lake and sun, the film
-/// strip and the spark. Black and white, the sun is the only colour. They play one short motion when
-/// they appear and again on tap, then stay still.
+/// Section pictograms in black and white: a rounded photo card with two hills.
+/// They play one short motion when they appear and again on tap, then stay still.
 enum Glyph {
     case duplicates, similar, screenshots, live, videos, months, clean
 }
@@ -103,178 +102,139 @@ struct RowPressStyle: ButtonStyle {
 
 // MARK: - Drawing
 
-/// Scenes are 100 x 100, `p` goes from 0 to 1 during the motion. The photo is drawn in the
-/// coordinates of design/logo.png.
+/// Everything is drawn in a 100 x 100 square; `p` goes from 0 to 1 during the motion.
 private struct GlyphArt {
     let p: CGFloat
     let paper: Color
 
-    private static let frame = outline("M 190 884 L 240 690 C 262 575 272 455 365 426 L 744 311 L 828 768 Z")
-    private static let peak = outline("M 257 665 L 428 510 L 657 686 C 570 645 500 610 450 565 C 475 615 505 648 548 674 C 510 658 470 640 445 619 C 415 645 380 668 328 687 C 385 648 420 600 424 538 Z")
-    private static let smallPeak = outline("M 588 628 L 664 567 L 802 671 C 750 652 705 625 673 597 C 685 622 700 640 723 656 C 698 645 678 632 662 618 L 616 648 Z")
-    private static let peakBody = outline("M 257 665 L 428 510 L 657 686 L 657 760 L 257 760 Z")
-    private static let smallPeakBody = outline("M 588 628 L 664 567 L 802 671 L 802 760 L 520 760 Z")
-    private static let smallPeakRidge = outline("M 588 628 L 664 567 L 802 671")
-
-    /// Minimal SVG path reader: absolute M, L, C, Z separated by spaces.
-    private static func outline(_ s: String) -> Path {
-        var path = Path()
-        var n: [CGFloat] = []
-        var command = ""
-        for token in s.split(separator: " ") {
-            guard let value = Double(token) else {
-                command = String(token)
-                n = []
-                if command == "Z" { path.closeSubpath() }
-                continue
-            }
-            n.append(CGFloat(value))
-            if command == "C" {
-                guard n.count == 6 else { continue }
-                path.addCurve(to: CGPoint(x: n[4], y: n[5]), control1: CGPoint(x: n[0], y: n[1]), control2: CGPoint(x: n[2], y: n[3]))
-            } else {
-                guard n.count == 2 else { continue }
-                let point = CGPoint(x: n[0], y: n[1])
-                if command == "M" { path.move(to: point) } else { path.addLine(to: point) }
-            }
-            n = []
-        }
-        return path
-    }
+    private static let ink = [Color(white: 0.26), Color(white: 0.03)]
+    private static let line = Theme.ink.opacity(0.4)
 
     private func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * p }
 
-    private static func ellipse(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> Path {
-        Path(ellipseIn: CGRect(x: x - rx, y: y - ry, width: 2 * rx, height: 2 * ry))
+    private static func round(_ width: CGFloat, dash: [CGFloat] = []) -> StrokeStyle {
+        StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round, dash: dash)
     }
 
-    private static func soft(_ width: CGFloat) -> StrokeStyle { StrokeStyle(lineWidth: width, lineJoin: .round) }
+    private static func circle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path {
+        Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
+    }
 
-    private func placed(_ c: GraphicsContext, _ x: CGFloat, _ y: CGFloat, turn: CGFloat = 0) -> GraphicsContext {
+    private func placed(_ c: GraphicsContext, _ x: CGFloat, _ y: CGFloat, turn: CGFloat) -> GraphicsContext {
         var c = c
         c.translateBy(x: x, y: y)
         c.rotate(by: .radians(Double(turn)))
         return c
     }
 
-    // MARK: Parts of the logo
-
-    /// Mountains, lake and the sun behind them. `rise`: 0 hidden, 1 as in the logo.
-    private func landscape(_ c: GraphicsContext, ink: Color, back: Color, rise: CGFloat) {
-        c.fill(Self.ellipse(619, 660 + (521 - 660) * rise, 87, 87), with: .color(Theme.sun))
-        c.fill(Self.smallPeakBody, with: .color(back))
-        c.stroke(Self.smallPeakRidge, with: .color(back), style: Self.soft(22))
-        c.fill(Self.peakBody, with: .color(back))
-        c.fill(Self.peak, with: .color(ink))
-        c.fill(Self.smallPeak, with: .color(ink))
-        c.fill(Self.ellipse(516, 728, 235, 8), with: .color(ink))
-        c.fill(Self.ellipse(507, 758, 144, 7), with: .color(ink))
-    }
-
-    /// `x`, `y` is the centre and `size` the width. `gap` separates the photo from what lies behind it.
-    private func photo(_ c: GraphicsContext, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, turn: CGFloat = 0,
-                       plain: Bool = false, gap: CGFloat = 30) {
+    private func card(_ c: GraphicsContext, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, turn: CGFloat = 0,
+                      _ colors: [Color], radius: CGFloat = 11, hills: Bool = true) {
         var c = placed(c, x, y, turn: turn)
-        c.scaleBy(x: size / 600, y: size / 600)
-        c.translateBy(x: -509, y: -598)
-        if gap > 0 { c.stroke(Self.frame, with: .color(paper), style: Self.soft(gap * 2 + 16)) }
-        c.fill(Self.frame, with: .color(Theme.ink))
-        c.stroke(Self.frame, with: .color(Theme.ink), style: Self.soft(16))
-        guard !plain else { return }
-        c.clip(to: Self.frame)
-        landscape(c, ink: .white, back: Theme.ink, rise: 1)
+        let shape = Path(roundedRect: CGRect(x: -w / 2, y: -h / 2, width: w, height: h), cornerRadius: radius)
+        c.stroke(shape, with: .color(paper), style: Self.round(5))   // gap between overlapping shapes
+        c.fill(shape, with: .linearGradient(Gradient(colors: colors), startPoint: CGPoint(x: -w / 2, y: -h / 2),
+                                            endPoint: CGPoint(x: w / 2, y: h / 2)))
+        guard hills else { return }
+        c.clip(to: shape)
+        func at(_ u: CGFloat, _ v: CGFloat) -> CGPoint { CGPoint(x: (u - 0.5) * w, y: (v - 0.5) * h) }
+        var far = Path()
+        far.move(to: at(-0.05, 0.86))
+        far.addLine(to: at(0.20, 0.62))
+        far.addQuadCurve(to: at(0.34, 0.62), control: at(0.27, 0.55))
+        far.addLine(to: at(0.70, 1.05))
+        far.addLine(to: at(-0.05, 1.05))
+        far.closeSubpath()
+        c.fill(far, with: .color(.white.opacity(0.30)))
+        var near = Path()
+        near.move(to: at(0.12, 1.05))
+        near.addLine(to: at(0.58, 0.50))
+        near.addQuadCurve(to: at(0.74, 0.50), control: at(0.66, 0.41))
+        near.addLine(to: at(1.05, 0.86))
+        near.addLine(to: at(1.05, 1.05))
+        near.closeSubpath()
+        c.fill(near, with: .color(.white.opacity(0.92)))
+        let sun = at(0.27, 0.28)
+        c.fill(Self.circle(sun.x, sun.y, min(w, h) * 0.075), with: .color(.white.opacity(0.92)))
+        c.stroke(shape, with: .color(Theme.ink), lineWidth: 5)   // white hills need an edge on a light card
     }
 
-    private func spark(_ c: GraphicsContext, _ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
-        guard r > 0.2 else { return }
-        let k = r * 0.16
-        var path = Path()
-        path.move(to: CGPoint(x: x, y: y - r))
-        path.addQuadCurve(to: CGPoint(x: x + r, y: y), control: CGPoint(x: x + k, y: y - k))
-        path.addQuadCurve(to: CGPoint(x: x, y: y + r), control: CGPoint(x: x + k, y: y + k))
-        path.addQuadCurve(to: CGPoint(x: x - r, y: y), control: CGPoint(x: x - k, y: y + k))
-        path.addQuadCurve(to: CGPoint(x: x, y: y - r), control: CGPoint(x: x - k, y: y - k))
-        c.fill(path, with: .color(Theme.ink))
+    private func outline(_ c: GraphicsContext, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, turn: CGFloat = 0,
+                         dash: [CGFloat] = []) {
+        let shape = Path(roundedRect: CGRect(x: -w / 2, y: -h / 2, width: w, height: h), cornerRadius: 11)
+        placed(c, x, y, turn: turn).stroke(shape, with: .color(Self.line), style: Self.round(3, dash: dash))
     }
 
-    /// Film strip that widens to the right, like the one under the photo in the logo.
-    private static func strip(_ x: CGFloat, width: CGFloat) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: x, y: 25))
-        path.addLine(to: CGPoint(x: x + width, y: 20))
-        path.addLine(to: CGPoint(x: x + width, y: 80))
-        path.addLine(to: CGPoint(x: x, y: 75))
-        path.closeSubpath()
-        return path
+    private func tick(_ c: GraphicsContext, _ x: CGFloat, _ y: CGFloat, _ r: CGFloat, scale: CGFloat) {
+        guard scale > 0.01 else { return }
+        var c = placed(c, x, y, turn: 0)
+        c.scaleBy(x: scale, y: scale)
+        c.fill(Self.circle(0, 0, r + 3), with: .color(paper))
+        c.fill(Self.circle(0, 0, r), with: .color(Theme.ink))
+        var mark = Path()
+        mark.move(to: CGPoint(x: -r * 0.42, y: r * 0.02))
+        mark.addLine(to: CGPoint(x: -r * 0.10, y: r * 0.34))
+        mark.addLine(to: CGPoint(x: r * 0.45, y: -r * 0.32))
+        c.stroke(mark, with: .color(.white), style: Self.round(r * 0.28))
     }
-
-    // MARK: Scenes
 
     func draw(_ glyph: Glyph, in c: GraphicsContext) {
         switch glyph {
         case .duplicates:
-            photo(c, mix(46, 63), mix(56, 37), 62, plain: true, gap: 0)
-            photo(c, mix(50, 41), mix(52, 60), 66)
+            outline(c, mix(46, 61), mix(54, 39), 54, 54)
+            card(c, mix(50, 42), mix(50, 58), 54, 54, Self.ink)
 
         case .similar:
-            photo(c, mix(50, 27), mix(56, 54), 48, turn: -0.30 * p, plain: true, gap: 0)
-            photo(c, mix(50, 74), mix(56, 58), 48, turn: 0.24 * p, plain: true, gap: 22)
-            photo(c, 50, 57, 62)
-            spark(c, 80, 19, 15 * max(0, (p - 0.5) / 0.5))
+            outline(c, mix(50, 28), mix(52, 55), 42, 52, turn: -0.24 * p)
+            outline(c, mix(50, 72), mix(52, 55), 42, 52, turn: 0.24 * p)
+            card(c, 50, 50, 46, 58, Self.ink)
+            tick(c, 72, 76, 10, scale: max(0, (p - 0.55) / 0.45))
 
         case .screenshots:
-            photo(c, 50, 51, 54, gap: 0)
-            let d = mix(33, 43)
+            card(c, 50, 50, 40, 62, Self.ink, radius: 9)
+            let d = mix(30, 41)
             var corner = Path()
-            corner.move(to: CGPoint(x: -d, y: -d + 15))
-            corner.addLine(to: CGPoint(x: -d, y: -d))
-            corner.addLine(to: CGPoint(x: -d + 15, y: -d))
+            corner.move(to: CGPoint(x: -d, y: -d + 13))
+            corner.addLine(to: CGPoint(x: -d, y: -d + 6))
+            corner.addQuadCurve(to: CGPoint(x: -d + 6, y: -d), control: CGPoint(x: -d, y: -d))
+            corner.addLine(to: CGPoint(x: -d + 13, y: -d))
             for i in 0..<4 {
-                placed(c, 50, 50, turn: CGFloat(i) * .pi / 2).stroke(corner, with: .color(Theme.ink), lineWidth: 5)
+                placed(c, 50, 50, turn: CGFloat(i) * .pi / 2).stroke(corner, with: .color(Self.line), style: Self.round(3))
             }
 
         case .live:
-            c.fill(Self.ellipse(50, 50, 15, 15), with: .color(Theme.sun))
-            let ring = mix(17, 27)
-            c.stroke(Self.ellipse(50, 50, ring, ring), with: .color(Theme.ink), lineWidth: 5)
-            var ray = Path()
-            ray.move(to: CGPoint(x: 0, y: -38))
-            ray.addLine(to: CGPoint(x: 0, y: -44))
-            for i in 0..<16 {
-                placed(c, 50, 50, turn: p * .pi / 4 + CGFloat(i) * .pi / 8).stroke(ray, with: .color(Theme.ink), lineWidth: 5)
-            }
+            placed(c, 50, 50, turn: p * 1.2)
+                .stroke(Self.circle(0, 0, 40), with: .color(Self.line), style: Self.round(3, dash: [0.1, 8.2776]))
+            c.stroke(Self.circle(50, 50, mix(16, 28)), with: .color(Theme.ink), lineWidth: 3)
+            c.fill(Self.circle(50, 50, 15), with: .linearGradient(Gradient(colors: Self.ink),
+                                                                  startPoint: CGPoint(x: 35, y: 35), endPoint: CGPoint(x: 65, y: 65)))
 
-        case .videos:       // the original length stays as a dashed outline
-            let left: CGFloat = 7, w = mix(86, 58)
-            c.stroke(Self.strip(left, width: 86), with: .color(Theme.ink.opacity(0.3)), style: StrokeStyle(lineWidth: 2.5, dash: [4, 4]))
-            let film = Self.strip(left, width: w)
-            c.fill(film, with: .color(Theme.ink))
-            c.stroke(film, with: .color(Theme.ink), style: Self.soft(3))
-            for i in 0..<5 {
-                let along = (CGFloat(i) + 0.5) / 5
-                for y in [32 - 5 * along, 68 + 5 * along] {
-                    let hole = CGRect(x: left + w * along - 2.8, y: y - 2.8, width: 5.6, height: 5.6)
-                    c.fill(Path(roundedRect: hole, cornerRadius: 1.2), with: .color(.white))
-                }
-            }
-            let middle = left + w / 2
+        case .videos:       // the original size stays as a dotted frame
+            outline(c, 50, 50, 76, 60, dash: [0.1, 6.3])
+            let w = mix(76, 50), h = mix(60, 39), x = mix(50, 37), y = mix(50, 60.5), k = h / 39
+            card(c, x, y, w, h, Self.ink, hills: false)
             var play = Path()
-            play.move(to: CGPoint(x: middle - 6, y: 40))
-            play.addLine(to: CGPoint(x: middle - 6, y: 60))
-            play.addLine(to: CGPoint(x: middle + 11, y: 50))
+            play.move(to: CGPoint(x: x - 4 * k, y: y - 7 * k))
+            play.addLine(to: CGPoint(x: x - 4 * k, y: y + 7 * k))
+            play.addLine(to: CGPoint(x: x + 8 * k, y: y))
             play.closeSubpath()
             c.fill(play, with: .color(.white))
+            c.stroke(play, with: .color(.white), style: Self.round(3))
 
         case .months:
-            photo(c, 40, 54, 60, plain: true, gap: 0)
-            photo(c, mix(40, 62), mix(54, 47), 60, turn: 0.26 * p)
+            outline(c, 42, 52, 48, 62, turn: -0.05)
+            card(c, mix(42, 60), mix(52, 48), 48, 62, turn: mix(-0.05, 0.2), Self.ink)
 
-        case .clean:        // sunrise
-            var view = placed(c, 50, 54)
-            view.scaleBy(x: 0.155, y: 0.155)
-            view.translateBy(x: -530, y: -625)
-            landscape(view, ink: Theme.ink, back: paper, rise: p)
-            spark(c, 22, 24, 11 * max(0, (p - 0.6) / 0.4))
+        case .clean:
+            var ring = Path()
+            ring.addArc(center: CGPoint(x: 50, y: 50), radius: 36, startAngle: .degrees(-90),
+                        endAngle: .degrees(-90 + 360 * Double(max(p, 0.001))), clockwise: false)
+            c.stroke(ring, with: .linearGradient(Gradient(colors: [Self.ink[0], Self.ink[1]]), startPoint: CGPoint(x: 15, y: 15),
+                                                 endPoint: CGPoint(x: 85, y: 85)), style: Self.round(5))
+            var mark = Path()
+            mark.move(to: CGPoint(x: 35, y: 51))
+            mark.addLine(to: CGPoint(x: 46, y: 62))
+            mark.addLine(to: CGPoint(x: 66, y: 39))
+            c.stroke(mark.trimmedPath(from: 0, to: p), with: .color(Theme.ink), style: Self.round(6))
         }
     }
 }

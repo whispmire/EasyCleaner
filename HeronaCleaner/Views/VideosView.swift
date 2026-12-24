@@ -120,7 +120,7 @@ private struct VideoRow: View {
                 Text(verbatim: "\(formatDuration(video.duration)) · \(video.pixelWidth)×\(video.pixelHeight)")
                     .font(.caption).foregroundColor(.secondary)
                 if let why = VideoCompressor.skipReason(video) {
-                    Text(why).font(.caption2).foregroundColor(Theme.sun)
+                    Text(why).font(.caption2).foregroundColor(Theme.ink)
                 }
                 if let d = video.creationDate {
                     Text(d.formatted(date: .abbreviated, time: .omitted))

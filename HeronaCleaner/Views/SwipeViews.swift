@@ -67,7 +67,7 @@ struct SwipeReviewView: View {
                     }
                     cardView(assets[index])
                         .overlay(alignment: .topLeading) {
-                            stamp("УДАЛИТЬ", Theme.sun).opacity(Double(max(0, -drag.width) / 120))
+                            stamp("УДАЛИТЬ", Theme.ink).opacity(Double(max(0, -drag.width) / 120))
                         }
                         .overlay(alignment: .topTrailing) {
                             stamp("ОСТАВИТЬ", Theme.ink).opacity(Double(max(0, drag.width) / 120))

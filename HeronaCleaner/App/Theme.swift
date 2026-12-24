@@ -2,10 +2,9 @@ import ImageIO
 import SwiftUI
 import UIKit
 
-/// Black shapes on white, like the logo. The orange of its sun marks only what needs attention.
+/// Black on white, like the logo.
 enum Theme {
     static let ink = Color(red: 0.043, green: 0.043, blue: 0.043)
-    static let sun = Color(red: 1.0, green: 0.57, blue: 0.0)
     static let paper = Color.white
     static let card = Color(red: 0.957, green: 0.957, blue: 0.945)
     static let line = Color(red: 0.87, green: 0.87, blue: 0.85)
