@@ -8,6 +8,11 @@ struct MonthsView: View {
     var body: some View {
         List {
             Section {
+                SectionHero(scene: .months, title: "Разберите месяц с Pick", text: "Влево — к удалению, вправо — оставить.")
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
+            Section {
                 ForEach(months) { month in
                     NavigationLink(value: Route.month(month.id, month.title)) {
                         HStack {
@@ -120,9 +125,8 @@ struct SwipeReviewView: View {
     private var summary: some View {
         VStack(spacing: 18) {
             Spacer()
-            Image(systemName: marked.isEmpty ? "checkmark.seal.fill" : "trash.circle.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(Theme.brand)
+            MascotView(scene: marked.isEmpty ? .clean : .months, interactive: true)
+                .frame(width: 190, height: 190)
             if let finishedText {
                 Text(finishedText).font(.headline).multilineTextAlignment(.center)
             } else if marked.isEmpty {

@@ -16,6 +16,7 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 14) {
+                    BrandHeader()
                     ProtectionCard()
                     StorageCard()
                     ScanCard()
@@ -23,44 +24,45 @@ struct HomeView: View {
 
                     sectionHeader("Фото")
                     NavigationLink(value: Route.duplicates) {
-                        CategoryRow(icon: "square.on.square.fill", color: .orange, title: "Дубликаты",
+                        CategoryRow(scene: .duplicates, title: "Дубликаты",
                                     detail: groupDetail(store.duplicateGroups),
                                     bytes: scanned ? store.bytes(store.extras(store.duplicateGroups)) : nil)
                     }
                     NavigationLink(value: Route.similar) {
-                        CategoryRow(icon: "photo.stack.fill", color: .pink, title: "Похожие фото",
+                        CategoryRow(scene: .similar, title: "Похожие фото",
                                     detail: groupDetail(store.similarGroups),
                                     bytes: scanned ? store.bytes(store.extras(store.similarGroups)) : nil)
                     }
                     NavigationLink(value: Route.screenshots) {
-                        CategoryRow(icon: "camera.viewfinder", color: .cyan, title: "Скриншоты",
+                        CategoryRow(scene: .screenshots, title: "Скриншоты",
                                     detail: "\(store.screenshots.count) шт.",
                                     bytes: store.sizesReady ? store.bytes(store.screenshots) : nil)
                     }
                     NavigationLink(value: Route.livePhotos) {
-                        CategoryRow(icon: "livephoto", color: .yellow, title: "Live Photos",
+                        CategoryRow(scene: .live, title: "Live Photos",
                                     detail: "\(store.livePhotos.count) шт. · видео-часть",
                                     bytes: store.sizesReady ? store.livePairedBytes : nil)
                     }
 
                     sectionHeader("Видео")
                     NavigationLink(value: Route.videos) {
-                        CategoryRow(icon: "film.stack.fill", color: .purple, title: "Сжатие и большие видео",
+                        CategoryRow(scene: .videos, title: "Сжатие и большие видео",
                                     detail: "\(store.videos.count) видео",
                                     bytes: store.sizesReady ? store.bytes(store.videos) : nil)
                     }
 
                     sectionHeader("Ручной разбор")
                     NavigationLink(value: Route.months) {
-                        CategoryRow(icon: "hand.draw.fill", color: .green, title: "Свайпы по месяцам",
+                        CategoryRow(scene: .months, title: "Свайпы по месяцам",
                                     detail: "Влево — удалить, вправо — оставить", bytes: nil)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableStyle())
                 .padding(16)
             }
             .background(Theme.background.ignoresSafeArea())
-            .navigationTitle("EasyCleaner")
+            .navigationTitle("Pick & Zip")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape.fill") }
@@ -102,8 +104,7 @@ struct HomeView: View {
         case .duplicates: GroupsView(duplicates: true)
         case .similar: GroupsView(duplicates: false)
         case .screenshots:
-            AssetGridView(title: "Скриншоты",
-                          emptyIcon: "camera.viewfinder", emptyText: "Скриншотов нет")
+            AssetGridView(title: "Скриншоты", emptyText: "Скриншотов нет")
         case .livePhotos: LivePhotosView()
         case .videos: VideosView()
         case .months: MonthsView()
@@ -122,19 +123,14 @@ struct HomeView: View {
 }
 
 struct CategoryRow: View {
-    let icon: String
-    let color: Color
+    let scene: MascotScene
     let title: String
     let detail: String
     let bytes: Int64?
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundColor(.white)
-                .frame(width: 44, height: 44)
-                .background(RoundedRectangle(cornerRadius: 12).fill(color.gradient))
+            MascotView(scene: scene).frame(width: 62, height: 62)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.headline)
                 Text(detail).font(.subheadline).foregroundColor(.secondary)
@@ -149,7 +145,8 @@ struct CategoryRow: View {
                 .font(.footnote.weight(.bold))
                 .foregroundColor(.secondary)
         }
-        .padding(14)
+        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
         .card()
         .contentShape(Rectangle())
     }
@@ -203,7 +200,7 @@ struct ScanCard: View {
         VStack(alignment: .leading, spacing: 12) {
             switch store.scanState {
             case .idle:
-                Text("Найдите дубликаты и похожие фото")
+                Text("Pick найдёт дубликаты и похожие фото")
                     .font(.headline)
                 Text("Анализ идёт только на iPhone. Первый раз может занять несколько минут — потом быстро.")
                     .font(.subheadline).foregroundColor(.secondary)
@@ -216,8 +213,9 @@ struct ScanCard: View {
                 }
                 .disabled(store.photos.isEmpty)
             case let .running(p):
+                MascotView(scene: .similar, interactive: true).frame(height: 110).frame(maxWidth: .infinity)
                 HStack {
-                    Text("Сканирование…").font(.headline)
+                    Text("Pick смотрит фото…").font(.headline)
                     Spacer()
                     Text("\(Int(p * 100))%").font(.headline.monospacedDigit())
                 }
@@ -253,6 +251,20 @@ struct ScanCard: View {
         }
         .padding(18)
         .card()
+    }
+}
+
+struct BrandHeader: View {
+    var body: some View {
+        VStack(spacing: 6) {
+            MascotView(scene: .logo, interactive: true).frame(height: 170)
+            Text("Pick & Zip").font(.system(.largeTitle, design: .rounded).weight(.heavy))
+            Text("Ты создаёшь воспоминания.\nМы освобождаем для них место.")
+                .font(.subheadline).foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 6)
     }
 }
 
@@ -323,13 +335,10 @@ struct OnboardingView: View {
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
-            Image(systemName: "sparkles.rectangle.stack.fill")
-                .font(.system(size: 80))
-                .foregroundStyle(Theme.brand)
-            Text("EasyCleaner").font(.largeTitle.bold())
+            BrandHeader()
             VStack(alignment: .leading, spacing: 14) {
-                feature("square.on.square", "Дубликаты и похожие фото")
-                feature("film", "Сжатие видео без заметной потери качества")
+                feature("photo.stack", "Pick находит дубликаты и лучший кадр")
+                feature("film", "Zip сжимает видео и освобождает место")
                 feature("livephoto", "Live Photo → обычные фото")
                 feature("lock.shield", "Всё на устройстве, без интернета")
             }
@@ -360,7 +369,7 @@ struct DeniedView: View {
     var body: some View {
         VStack(spacing: 18) {
             EmptyStateView(icon: "lock.fill", title: "Нет доступа к фото",
-                           text: "Откройте Настройки → EasyCleaner → Фото и выберите «Полный доступ».")
+                           text: "Откройте Настройки → Pick & Zip → Фото и выберите «Полный доступ».")
             Button("Открыть Настройки") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
@@ -419,6 +428,9 @@ struct SettingsView: View {
                 }
 
                 Section("О приложении") {
+                    Text("Pick находит дубликаты и помогает сохранить лучшие фотографии. Zip сжимает видео и освобождает память.")
+                        .font(.footnote)
+                    Text("You make memories. We make room.").font(.footnote.italic()).foregroundColor(.secondary)
                     LabeledContent("Версия",
                                    value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
                     Text("Удаление всегда подтверждается системой iOS. Удалённое попадает в «Недавно удалённые» и хранится там 30 дней.")

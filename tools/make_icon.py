@@ -1,58 +1,33 @@
-"""Generates the 1024x1024 app icon (EasyCleaner/Assets.xcassets/AppIcon.appiconset/icon.png)."""
-import math
-import sys
+"""App icon from design/logo.png: cleans the ragged edge of the cut-out and puts it on a light card."""
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+import numpy as np
+from PIL import Image, ImageFilter
 
+root = Path(__file__).resolve().parent.parent
 S = 1024
-out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("icon.png")
+a = np.array(Image.open(root / "design/logo.png").convert("RGBA"))
+core = Image.fromarray(((a[..., 3] > 200) * 255).astype("uint8")).filter(ImageFilter.MedianFilter(9)).filter(ImageFilter.MinFilter(5))
+inside = np.array(core) > 0
+# spread the clean colours outwards, so the smooth edge has no stray pixels
+pre = np.dstack([a[..., :3] * inside[..., None], inside * 255]).astype("uint8")
+blur = np.dstack([np.array(Image.fromarray(pre[..., i]).filter(ImageFilter.BoxBlur(5))) for i in range(4)]).astype(float)
+spread = blur[..., :3] * 255 / np.maximum(blur[..., 3:], 1)
+rgb = np.where(inside[..., None], a[..., :3], spread.clip(0, 255))
+alpha = np.array(core.filter(ImageFilter.GaussianBlur(1.6)))
+logo = Image.fromarray(np.dstack([rgb, alpha]).astype("uint8"), "RGBA")
+logo = logo.crop(logo.getbbox())
 
-# Diagonal gradient background (blue -> violet).
-bg = Image.new("RGB", (S, S))
-px = bg.load()
-c1, c2 = (70, 110, 255), (176, 84, 255)
-for y in range(S):
-    for x in range(S):
-        t = (x + y) / (2 * S)
-        px[x, y] = tuple(int(c1[i] + (c2[i] - c1[i]) * t) for i in range(3))
-
-layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-
-# Back photo card (tilted).
-back = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-bd = ImageDraw.Draw(back)
-bd.rounded_rectangle((300, 250, 760, 690), radius=60, fill=(255, 255, 255, 110))
-back = back.rotate(12, center=(530, 470), resample=Image.BICUBIC)
-layer = Image.alpha_composite(layer, back)
-d = ImageDraw.Draw(layer)
-
-# Front photo card.
-d.rounded_rectangle((250, 330, 720, 790), radius=64, fill=(255, 255, 255, 255))
-# Mountains + sun inside the card.
-d.polygon([(300, 740), (430, 560), (520, 670), (580, 600), (680, 740)], fill=(120, 110, 255, 255))
-d.ellipse((560, 400, 640, 480), fill=(255, 190, 80, 255))
-
-
-def sparkle(cx, cy, r, color):
-    pts = []
-    for i in range(8):
-        ang = math.pi / 4 * i - math.pi / 2
-        rr = r if i % 2 == 0 else r * 0.28
-        pts.append((cx + rr * math.cos(ang), cy + rr * math.sin(ang)))
-    d.polygon(pts, fill=color)
-
-
-sparkle(770, 300, 110, (255, 255, 255, 255))
-sparkle(830, 520, 55, (255, 255, 255, 230))
-sparkle(220, 250, 60, (255, 255, 255, 220))
-
-shadow = layer.split()[3].filter(ImageFilter.GaussianBlur(18))
-shadow_img = Image.new("RGBA", (S, S), (20, 10, 60, 0))
-shadow_img.putalpha(shadow.point(lambda a: int(a * 0.35)))
-
-result = bg.convert("RGBA")
-result = Image.alpha_composite(result, shadow_img.transform((S, S), Image.AFFINE, (1, 0, -6, 0, 1, -14)))
-result = Image.alpha_composite(result, layer)
-result.convert("RGB").save(out, "PNG")
-print("saved", out)
+y, x = np.mgrid[0:S, 0:S] / S
+t = ((x + y) / 2)[..., None]
+bg = Image.fromarray(((1 - t) * np.array([255, 255, 255]) + t * np.array([222, 226, 255])).astype("uint8")).convert("RGBA")
+h = 800
+logo = logo.resize((round(logo.width * h / logo.height), h), Image.LANCZOS)
+pos = ((S - logo.width) // 2, (S - h) // 2 - 6)
+shadow = Image.new("RGBA", (S, S), (40, 30, 140, 0))
+soft = Image.new("RGBA", logo.size, (40, 30, 140, 0))
+soft.putalpha(logo.getchannel("A").point(lambda v: int(v * .3)))
+shadow.paste(soft, (pos[0], pos[1] + 22))
+icon = Image.alpha_composite(bg, shadow.filter(ImageFilter.GaussianBlur(26)))
+icon.alpha_composite(logo, pos)
+icon.convert("RGB").save(root / "EasyCleaner/Assets.xcassets/AppIcon.appiconset/icon.png")

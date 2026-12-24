@@ -14,7 +14,7 @@ enum Theme {
     )
 
     static let brand = LinearGradient(
-        colors: [Color(red: 0.36, green: 0.47, blue: 1.0), Color(red: 0.72, green: 0.38, blue: 1.0)],
+        colors: [Color(red: 0.10, green: 0.45, blue: 1.0), Color(red: 0.60, green: 0.32, blue: 1.0)],
         startPoint: .topLeading, endPoint: .bottomTrailing
     )
 }

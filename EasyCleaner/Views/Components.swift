@@ -151,15 +151,20 @@ struct BarButton: View {
 }
 
 struct EmptyStateView: View {
-    let icon: String
+    var icon = ""
+    var scene: MascotScene?
     let title: String
     let text: String
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 52))
-                .foregroundStyle(Theme.brand)
+            if let scene {
+                MascotView(scene: scene, interactive: true).frame(width: 190, height: 190)
+            } else {
+                Image(systemName: icon)
+                    .font(.system(size: 52))
+                    .foregroundStyle(Theme.brand)
+            }
             Text(title).font(.title3.bold())
             Text(text)
                 .font(.subheadline)

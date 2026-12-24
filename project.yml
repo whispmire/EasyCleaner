@@ -18,7 +18,7 @@ targets:
     info:
       path: EasyCleaner/Info.plist
       properties:
-        CFBundleDisplayName: EasyCleaner
+        CFBundleDisplayName: "Pick & Zip"
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: ru
@@ -32,8 +32,8 @@ targets:
           - UIInterfaceOrientationPortrait
         UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false
-        NSPhotoLibraryUsageDescription: "EasyCleaner анализирует фото и видео прямо на устройстве, чтобы найти дубликаты, похожие снимки и большие видео. Ничего не отправляется в интернет."
-        NSPhotoLibraryAddUsageDescription: "EasyCleaner сохраняет сжатые видео и фото, сконвертированные из Live Photo, в вашу медиатеку."
+        NSPhotoLibraryUsageDescription: "Pick & Zip анализирует фото и видео прямо на устройстве, чтобы найти дубликаты, похожие снимки и большие видео. Ничего не отправляется в интернет."
+        NSPhotoLibraryAddUsageDescription: "Pick & Zip сохраняет сжатые видео и фото, сконвертированные из Live Photo, в вашу медиатеку."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.easycleaner.app

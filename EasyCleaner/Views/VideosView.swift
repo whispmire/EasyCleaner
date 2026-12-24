@@ -14,9 +14,14 @@ struct VideosView: View {
     var body: some View {
         Group {
             if videos.isEmpty {
-                EmptyStateView(icon: "film", title: "Видео нет", text: "В медиатеке не найдено видео.")
+                EmptyStateView(scene: .videos, title: "Видео нет", text: "В медиатеке не найдено видео.")
             } else {
                 List {
+                    Section {
+                        SectionHero(scene: .videos, title: "Zip сожмёт видео", text: "Выберите самые тяжёлые. Сначала можно попробовать без сохранения.")
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
                     Section {
                         ForEach(videos, id: \.localIdentifier) { video in
                             VideoRow(video: video, selected: selection.contains(video.localIdentifier),

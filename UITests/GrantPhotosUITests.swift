@@ -31,7 +31,7 @@ final class GrantPhotosUITests: XCTestCase {
             if confirm.waitForExistence(timeout: 3) { confirm.tap() }
         }
         XCTAssertTrue(tapped, "Photo permission dialog not found")
-        XCTAssertTrue(app.navigationBars["EasyCleaner"].waitForExistence(timeout: 20),
+        XCTAssertTrue(app.navigationBars["Pick & Zip"].waitForExistence(timeout: 20),
                       "Home screen did not appear after granting access")
     }
 }

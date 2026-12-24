@@ -6,7 +6,6 @@ private let gridColumns = [GridItem(.adaptive(minimum: 105), spacing: 4)]
 /// Generic selectable grid (used for screenshots).
 struct AssetGridView: View {
     let title: String
-    let emptyIcon: String
     let emptyText: String
 
     @EnvironmentObject private var store: LibraryStore
@@ -19,9 +18,12 @@ struct AssetGridView: View {
     var body: some View {
         Group {
             if assets.isEmpty {
-                EmptyStateView(icon: emptyIcon, title: "Пусто", text: emptyText)
+                EmptyStateView(scene: .screenshots, title: "Пусто", text: emptyText)
             } else {
                 ScrollView {
+                    SectionHero(scene: .screenshots, title: "\(assets.count) \(plural(assets.count, "скриншот", "скриншота", "скриншотов"))",
+                                text: "Старые чеки, карты и переписки. Отметьте ненужные.")
+                        .padding(12)
                     LazyVGrid(columns: gridColumns, spacing: 4) {
                         ForEach(assets, id: \.localIdentifier) { asset in
                             let id = asset.localIdentifier
@@ -93,14 +95,14 @@ struct LivePhotosView: View {
     var body: some View {
         Group {
             if assets.isEmpty {
-                EmptyStateView(icon: "livephoto", title: "Live Photo нет",
+                EmptyStateView(scene: .live, title: "Live Photo нет",
                                text: "Здесь появятся Live Photo — их можно превратить в обычные фото и сэкономить место.")
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("У каждого Live Photo есть короткое видео. Конвертация оставит только фото — дата, место и «Избранное» сохранятся.")
-                            .font(.footnote).foregroundColor(.secondary)
-                            .padding(.horizontal, 8).padding(.top, 8)
+                        SectionHero(scene: .live, title: "Zip уберёт видео-часть",
+                                    text: "Останется обычное фото. Дата, место, альбомы и «Избранное» сохранятся.")
+                            .padding(8)
                         LazyVGrid(columns: gridColumns, spacing: 4) {
                             ForEach(assets, id: \.localIdentifier) { asset in
                                 let id = asset.localIdentifier
