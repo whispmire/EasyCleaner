@@ -131,6 +131,17 @@ struct BarButton: View {
     var busy = false
     let action: () -> Void
 
+    /// Nothing chosen yet: a plain grey button whose text can still be read.
+    private var textColor: Color {
+        guard enabled else { return Theme.ink.opacity(0.5) }
+        return filled ? .white : Theme.ink
+    }
+
+    private var fillColor: Color {
+        guard enabled else { return filled ? Theme.line : Theme.paper }
+        return filled ? Theme.ink : Theme.paper
+    }
+
     var body: some View {
         Button(action: action) {
             VStack(spacing: 2) {
@@ -143,11 +154,10 @@ struct BarButton: View {
                     }
                 }
             }
-            .foregroundColor(filled ? .white : Theme.ink)
+            .foregroundColor(textColor)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(RoundedRectangle(cornerRadius: 14).fill(filled ? Theme.ink : Theme.paper))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.ink, lineWidth: 1.5))
-            .opacity(enabled ? 1 : 0.3)
+            .background(RoundedRectangle(cornerRadius: 14).fill(fillColor))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(enabled ? Theme.ink : Theme.line, lineWidth: 1.5))
         }
         .buttonStyle(.plain)
         .disabled(!enabled || busy)
