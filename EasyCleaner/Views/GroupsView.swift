@@ -8,6 +8,7 @@ struct GroupsView: View {
     @State private var selection = Set<String>()
     @State private var opened: OpenedShot?
     @State private var deleting = false
+    @State private var confirmWhole = false
 
     private var groups: [AssetGroup] { duplicates ? store.duplicateGroups : store.similarGroups }
 
@@ -50,10 +51,17 @@ struct GroupsView: View {
                     BarButton(title: "Удалить \(selection.count)",
                               subtitle: formatBytes(store.bytes(ids: selection)),
                               enabled: !selection.isEmpty, busy: deleting) {
-                        deleteSelected()
+                        if wholeGroups > 0 && !store.protectionOn { confirmWhole = true } else { deleteSelected() }
                     }
                 }
             }
+        }
+        .confirmationDialog("В \(wholeGroups) \(plural(wholeGroups, "группе", "группах", "группах")) отмечены все фото",
+                            isPresented: $confirmWhole, titleVisibility: .visible) {
+            Button("Оставить лучшие") { selection.subtract(groups.map(\.bestId)) }
+            Button("Удалить всё отмеченное", role: .destructive) { deleteSelected() }
+        } message: {
+            Text("После удаления от этих снимков не останется ни одной копии.")
         }
         .sheet(item: $opened) { ShotViewer(group: $0.group, current: $0.id, selection: $selection) }
         .onChange(of: groups.count) { _ in
@@ -77,6 +85,11 @@ struct GroupsView: View {
         }
         .padding(16)
         .card()
+    }
+
+    /// Groups where nothing would be left.
+    private var wholeGroups: Int {
+        groups.filter { g in g.assets.allSatisfy { selection.contains($0.localIdentifier) } }.count
     }
 
     private func selectRecommended() {

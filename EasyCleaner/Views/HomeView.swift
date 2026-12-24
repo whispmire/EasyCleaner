@@ -432,8 +432,7 @@ struct SettingsView: View {
             }
             .confirmationDialog("Сбросить результаты анализа?", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("Сбросить и сканировать", role: .destructive) {
-                    store.resetScan()
-                    store.startScan()
+                    store.rescanFromScratch()
                     dismiss()
                 }
             }

@@ -104,6 +104,7 @@ final class LibraryStore: ObservableObject {
     private let scanner = SimilarityScanner()
     private var scanCancel: CancelFlag?
     private var silentScan = false
+    private var restartAfterCancel = false
     private var quality: [String: ShotQuality] = [:]
     private var lastReload: Date = .distantPast
     private var reloading = false
@@ -251,6 +252,11 @@ final class LibraryStore: ObservableObject {
                 }, cancel: cancel)
             }.value
             self.scanCancel = nil
+            if self.restartAfterCancel {
+                self.restartAfterCancel = false
+                self.rescanFromScratch()
+                return
+            }
             if finished {
                 UserDefaults.standard.set(true, forKey: "didScan")
                 await self.regroup()
@@ -291,13 +297,19 @@ final class LibraryStore: ObservableObject {
         return await Task.detached { scanner.debugDistances() }.value
     }
 
-    func resetScan() {
-        cancelScan()
+    /// The scanner is not thread-safe: a running scan has to stop before its cache is cleared.
+    func rescanFromScratch() {
+        guard scanCancel == nil else {
+            restartAfterCancel = true
+            cancelScan()
+            return
+        }
         scanner.clearCache()
         UserDefaults.standard.set(false, forKey: "didScan")
         duplicateGroups = []
         similarGroups = []
         scanState = .idle
+        startScan()
     }
 
     // MARK: Groups
