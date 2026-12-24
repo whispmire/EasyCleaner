@@ -79,17 +79,6 @@ jobs:
             --title "EasyCleaner (build ${{ github.run_number }})" \
             --notes "Неподписанный IPA для установки через Sideloadly. Коммит ${{ github.sha }}."
 
-  vision:
-    runs-on: macos-15
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Vision distances on real photos
-        run: |
-          python3 -m venv v && v/bin/pip -q install scikit-image pillow
-          v/bin/python tools/vision_photos.py vphotos
-          swiftc -O tools/visioncheck.swift -o visioncheck && ./visioncheck vphotos
-
   selftest:
     runs-on: macos-15
     timeout-minutes: 40
