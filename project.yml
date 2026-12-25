@@ -57,7 +57,7 @@ targets:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: Tests
+      - path: UnitTests
     dependencies:
       - target: HeronaCleaner
     settings:

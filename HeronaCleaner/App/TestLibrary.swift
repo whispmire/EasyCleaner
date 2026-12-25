@@ -19,7 +19,7 @@ enum TestLibrary {
     }
 
     static func runIfAsked(store: LibraryStore) async {
-        if args.contains("-seed") { await seed() }
+        if args.contains("-seed") { await seed(store: store) }
         if let i = args.firstIndex(of: "-stress"), i + 1 < args.count, let n = Int(args[i + 1]) {
             await stress(store: store, count: n)
         }
@@ -154,7 +154,7 @@ enum TestLibrary {
 
     // MARK: Seed
 
-    private static func seed() async {
+    private static func seed(store: LibraryStore) async {
         var report: [String: Any] = [:]
         do {
             for n in 0..<3 { try await addLivePhoto(n) }
@@ -198,6 +198,7 @@ enum TestLibrary {
             } catch { report["copyError"] = "\(error)" }
             UserDefaults.standard.set(wasOn, forKey: LibraryGuard.key)
         }
+        await store.refresh()
         report["finished"] = true
         write(report, "seed.json")
     }

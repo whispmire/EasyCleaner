@@ -81,7 +81,11 @@ jobs:
 
   selftest:
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [core, features, large]
     steps:
       - uses: actions/checkout@v4
 
@@ -102,6 +106,7 @@ jobs:
           xcrun simctl list devices | grep "$UDID"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
+          if [ "${{ matrix.part }}" = large ]; then exit 0; fi
           for f in tests/media/*; do xcrun simctl addmedia "$UDID" "$f"; sleep 1; done
 
       - name: Install app and grant photo access (UI test)
@@ -111,8 +116,10 @@ jobs:
             -only-testing:HeronaCleanerUITests/GrantPhotosUITests -destination "id=$UDID" -derivedDataPath dd 2>&1 | tee uitest.log \
             | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)|\*\* " || true
           grep -q "TEST SUCCEEDED" uitest.log
+          echo "READY=1" >> $GITHUB_ENV
 
       - name: Run self-test
+        if: (success() || failure()) && env.READY && matrix.part == 'core'
         run: |
           mkdir -p shots
           xcrun simctl launch "$UDID" com.easycleaner.app -selftest
@@ -126,6 +133,7 @@ jobs:
           cat "$DATA/Documents/selftest.json" | tee selftest.json
 
       - name: Screenshots of screens
+        if: (success() || failure()) && env.READY && matrix.part == 'core'
         run: |
           shoot() {
             xcrun simctl terminate "$UDID" com.easycleaner.app || true
@@ -142,6 +150,7 @@ jobs:
           shoot -route live;        xcrun simctl io "$UDID" screenshot shots/07_live.png
 
       - name: Safety test (real delete buttons)
+        if: (success() || failure()) && env.READY && matrix.part == 'core'
         run: |
           set -o pipefail
           xcodebuild test -project HeronaCleaner.xcodeproj -scheme HeronaCleaner -resultBundlePath safety.xcresult \
@@ -151,7 +160,7 @@ jobs:
           grep -q "TEST SUCCEEDED" safety.log
 
       - name: Unit tests
-        if: success() || failure()
+        if: (success() || failure()) && env.READY && matrix.part == 'large'
         run: |
           xcodebuild test -project HeronaCleaner.xcodeproj -scheme HeronaCleaner \
             -only-testing:HeronaCleanerTests -destination "id=$UDID" -derivedDataPath dd 2>&1 | tee unit.log \
@@ -159,16 +168,16 @@ jobs:
           grep -q "TEST SUCCEEDED" unit.log
 
       - name: Add Live Photos and screenshots
-        if: success() || failure()
+        if: (success() || failure()) && env.READY && matrix.part == 'features'
         run: |
           xcrun simctl terminate "$UDID" com.easycleaner.app || true
           xcrun simctl launch "$UDID" com.easycleaner.app -seed
           DATA=$(xcrun simctl get_app_container "$UDID" com.easycleaner.app data)
-          for i in $(seq 1 60); do [ -f "$DATA/Documents/seed.json" ] && break; sleep 2; done
+          for i in $(seq 1 150); do [ -f "$DATA/Documents/seed.json" ] && break; sleep 2; done
           cat "$DATA/Documents/seed.json" | tee seed.json
 
       - name: Feature tests (every section, real taps)
-        if: success() || failure()
+        if: (success() || failure()) && env.READY && matrix.part == 'features'
         run: |
           xcodebuild test -project HeronaCleaner.xcodeproj -scheme HeronaCleaner -resultBundlePath features.xcresult \
             -only-testing:HeronaCleanerUITests/FeatureUITests -destination "id=$UDID" -derivedDataPath dd 2>&1 | tee features.log \
@@ -177,7 +186,7 @@ jobs:
           grep -q "TEST SUCCEEDED" features.log
 
       - name: Large library
-        if: success() || failure()
+        if: (success() || failure()) && env.READY && matrix.part == 'large'
         run: |
           xcrun simctl terminate "$UDID" com.easycleaner.app || true
           xcrun simctl launch "$UDID" com.easycleaner.app -stress 2000
@@ -190,7 +199,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: selftest
+          name: selftest-${{ matrix.part }}
           path: |
             shots/
             selftest.json
@@ -204,41 +213,4 @@ jobs:
       - name: Check results
         if: always()
         run: |
-          python3 - <<'PY'
-          import json
-          r = json.load(open("selftest.json"))
-          problems = []
-          if not r.get("finished"): problems.append("not finished")
-          if r.get("scanState") != "done": problems.append("scan not done")
-          if r.get("photos", 0) < 7: problems.append("photos not imported")
-          num = lambda groups: sorted(sorted(n[:2] for n in g) for g in groups)
-          if num(r.get("duplicateGroups", [])) != [["02", "05", "13"]]: problems.append("duplicates: " + str(r.get("duplicateGroups")))
-          if num(r.get("similarGroups", [])) != [["02", "03", "04", "05"], ["10", "11", "12"]]: problems.append("similar: " + str(r.get("similarGroups")))
-          if any(b.startswith("12") for b in r.get("similarBest", [])): problems.append("blurred shot chosen as best")
-          if r.get("duplicateBest", ["?"])[0][:2] not in ("02", "05"): problems.append("small copy chosen as best")
-          for key, want in {"protectionDefault": True, "lockedDelete": False, "lockedSave": False, "lockedUnchanged": True, "hdrKept": True}.items():
-              if r.get(key) != want: problems.append(f"{key} = {r.get(key)} {r.get('hdrError', '')}")
-          if not 1.5 < r.get("trialSeconds", 0) < 2.5: problems.append("trial length " + str(r.get("trialSeconds")))
-          if "videoError" in r: problems.append("video error: " + r["videoError"])
-          if not r.get("videoOutBytes"): problems.append("no compressed video")
-          elif r["videoOutBytes"] >= r.get("videoSourceBytes", 0): problems.append("video not smaller")
-          if r.get("videoOutDisplaySize") != "720x1280": problems.append("unexpected output size " + str(r.get("videoOutDisplaySize")))
-          if r.get("videoOutAudioTracks") != 1: problems.append("audio missing")
-          if not r.get("videoSaved"): problems.append("compressed video not saved")
-          clips = r.get("clips", {})
-          if len(clips) < 9: problems.append("clips missing: " + str(sorted(clips)))
-          problems += [f"{k}: {v}" for k, v in clips.items() if v != "ok"]
-          s = json.load(open("seed.json"))
-          for key, want in {"live": 3, "screenshots": 3, "copyIsStill": True, "copyDate": True, "copyPlace": True, "copyFavorite": True,
-                            "copyAlbum": True, "copySize": True, "copyName": "IMG_700.JPG"}.items():
-              if str(s.get(key)).lower() != str(want).lower(): problems.append(f"seed {key} = {s.get(key)}")
-          t = json.load(open("stress.json"))
-          if not t.get("finished") or t.get("error"): problems.append("stress: " + str(t))
-          if t.get("duplicateGroups", 0) < 20: problems.append("stress duplicates " + str(t.get("duplicateGroups")))
-          if t.get("biggestSimilar", 99) > 4: problems.append("stress merged scenes " + str(t.get("biggestSimilar")))
-          if t.get("peakMB", 9999) > 900: problems.append("stress memory " + str(t.get("peakMB")))
-          print(json.dumps([r, s, t], indent=2, ensure_ascii=False))
-          if problems:
-              raise SystemExit("SELFTEST FAILED: " + "; ".join(problems))
-          print("SELFTEST PASSED")
-          PY
+          python3 tools/check_results.py ${{ matrix.part }}
