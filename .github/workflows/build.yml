@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      parts:
+        description: Test parts to run
+        default: '["core","features","large"]'
 
 permissions:
   contents: write
@@ -85,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [core, features, large]
+        part: ${{ fromJSON(inputs.parts || '["core","features","large"]') }}
     steps:
       - uses: actions/checkout@v4
 

@@ -175,6 +175,7 @@ struct CategoryRow: View {
 
 struct StorageCard: View {
     @EnvironmentObject private var store: LibraryStore
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let s = store.storage
@@ -195,7 +196,7 @@ struct StorageCard: View {
                 Text("Хранилище iPhone").font(.headline)
                 Text("Занято \(formatBytes(s.used)) из \(formatBytes(s.total))")
                     .font(.subheadline).foregroundColor(.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
                 Text("Свободно \(formatBytes(s.free))")
                     .font(.subheadline).foregroundColor(.secondary)
                 if store.sizesReady {

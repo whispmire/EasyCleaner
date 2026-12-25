@@ -49,7 +49,7 @@ final class FeatureUITests: XCTestCase {
     }
 
     private func confirmDeletion(line: UInt = #line) {
-        for _ in 0..<30 {
+        for _ in 0..<90 {
             for root in [springboard, app] where root.buttons["Delete"].exists {
                 root.buttons["Delete"].tap()
                 return
@@ -138,7 +138,7 @@ final class FeatureUITests: XCTestCase {
         unlock()
         open("videos")
         need(text("сначала самые большие"), 60)
-        app.cells.element(boundBy: 1).tap()
+        app.cells.containing(NSPredicate(format: "label CONTAINS '1080×1920'")).firstMatch.tap()
         need(button("Сжать 1"))
         button("Сжать 1").tap()
 
@@ -165,7 +165,8 @@ final class FeatureUITests: XCTestCase {
         need(button("Сжать 1"))
         button("Сжать 1").tap()
         button("Среднее").tap()
-        app.switches.firstMatch.switches.firstMatch.tap()
+        app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertEqual(app.switches.firstMatch.value as? String, "1")
         need(go)
         go.tap()
         sleep(3)
