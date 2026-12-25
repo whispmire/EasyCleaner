@@ -9,6 +9,7 @@ struct AssetImageView: View {
     var contentMode: ContentMode = .fill
 
     @State private var image: UIImage?
+    @State private var missing = false
 
     var body: some View {
         ZStack {
@@ -16,6 +17,8 @@ struct AssetImageView: View {
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
+            } else if missing {
+                Image(systemName: "icloud.slash").foregroundColor(.secondary)   // only in iCloud, no connection
             } else {
                 ProgressView()
             }
@@ -24,6 +27,7 @@ struct AssetImageView: View {
             image = await ImageLoader.shared.image(
                 for: asset, side: pixelSide,
                 contentMode: contentMode == .fill ? .aspectFill : .aspectFit)
+            missing = image == nil && !Task.isCancelled
         }
     }
 }
@@ -90,6 +94,7 @@ struct SelectableThumb: View {
                         .background(Circle().fill(Color.black.opacity(0.5)))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Открыть")
                 .padding(5)
             }
             .overlay {
@@ -100,6 +105,8 @@ struct SelectableThumb: View {
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .contentShape(Rectangle())
             .onTapGesture(perform: onTap)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("thumb")
     }
 }
 
@@ -199,6 +206,11 @@ struct CardBackground: ViewModifier {
 
 extension View {
     func card() -> some View { modifier(CardBackground()) }
+
+    /// System forms and lists on the app's white background.
+    func paperForm() -> some View {
+        scrollContentBackground(.hidden).background(Theme.paper.ignoresSafeArea())
+    }
 }
 
 /// Full-screen preview of a photo or video.

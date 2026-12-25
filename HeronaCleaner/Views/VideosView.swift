@@ -8,6 +8,7 @@ struct VideosView: View {
     @State private var preview: PreviewItem?
     @State private var compressItems: CompressItems?
     @State private var deleting = false
+    @State private var compressed = CompressedLog.ids
 
     private var videos: [PHAsset] { store.videos }
 
@@ -25,7 +26,8 @@ struct VideosView: View {
                     Section {
                         ForEach(videos, id: \.localIdentifier) { video in
                             VideoRow(video: video, selected: selection.contains(video.localIdentifier),
-                                     size: store.size(of: video)) {
+                                     size: store.size(of: video),
+                                     compressed: compressed.contains(video.localIdentifier)) {
                                 toggle(video.localIdentifier)
                             } onPreview: {
                                 preview = PreviewItem(asset: video)
@@ -39,6 +41,7 @@ struct VideosView: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
+                .accessibilityIdentifier("videos")
             }
         }
         .background(Theme.paper.ignoresSafeArea())
@@ -72,11 +75,12 @@ struct VideosView: View {
             }
         }
         .sheet(item: $preview) { AssetPreview(asset: $0.asset) }
-        .sheet(item: $compressItems, onDismiss: {
-            let valid = Set(videos.map(\.localIdentifier))
-            selection.formIntersection(valid)
-        }) { items in
+        .sheet(item: $compressItems) { items in
             CompressView(assets: items.assets)
+        }
+        .onChange(of: store.revision) { _ in
+            selection.formIntersection(videos.map(\.localIdentifier))
+            compressed = CompressedLog.ids
         }
     }
 
@@ -94,6 +98,7 @@ private struct VideoRow: View {
     let video: PHAsset
     let selected: Bool
     let size: Int64
+    let compressed: Bool
     let onTap: () -> Void
     let onPreview: () -> Void
 
@@ -113,12 +118,16 @@ private struct VideoRow: View {
                             .foregroundStyle(.white, Color.black.opacity(0.5))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Смотреть")
                     .padding(2)
                 }
             VStack(alignment: .leading, spacing: 4) {
                 Text(size > 0 ? formatBytes(size) : "Считаем…").font(.headline)
                 Text(verbatim: "\(formatDuration(video.duration)) · \(video.pixelWidth)×\(video.pixelHeight)")
                     .font(.caption).foregroundColor(.secondary)
+                if compressed {
+                    Text("Сжатая копия").font(.caption2.weight(.semibold)).foregroundColor(Theme.ink)
+                }
                 if let why = VideoCompressor.skipReason(video) {
                     Text(why).font(.caption2).foregroundColor(Theme.ink)
                 }
@@ -163,6 +172,7 @@ struct CompressView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Group {
                 Section {
                     HStack {
                         stat("Сейчас", store.sizesReady ? formatBytes(sourceBytes) : "Считаем…")
@@ -217,7 +227,10 @@ struct CompressView: View {
                          ? "Включена защита галереи: доступна только проба. Отключить защиту можно на главном экране."
                          : "Сжатое видео сохраняется рядом с той же датой, местом и альбомами. Оригиналы удаляются, только если включить переключатель и подтвердить в окне iOS. Видео, которые почти не уменьшаются, пропускаются.")
                 }
+                }
+                .listRowBackground(Theme.card)
             }
+            .paperForm()
             .navigationTitle("Сжатие видео")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -289,7 +302,7 @@ struct CompressView: View {
         cancel = flag
         running = true
         progress = 0
-        UIApplication.shared.isIdleTimerDisabled = true
+        KeepAwake.begin()
         let chosenQuality = quality
         let shouldDelete = deleteOriginals
 
@@ -336,7 +349,7 @@ struct CompressView: View {
             }
             await store.reload()
             running = false
-            UIApplication.shared.isIdleTimerDisabled = false
+            KeepAwake.end()
 
             var lines = ["Сжато: \(done.count) из \(assets.count)."]
             if !done.isEmpty {

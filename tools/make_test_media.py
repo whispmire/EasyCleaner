@@ -88,5 +88,29 @@ subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsr
                 "-color_primaries", "bt2020", "-color_trc", "arib-std-b67", "-colorspace", "bt2020nc",
                 str(out / "09_hdr.mov")], check=True)
 tmp.unlink()
+
+
+def clip(name, *args):
+    subprocess.run([ffmpeg, "-y", "-loglevel", "error", *args, str(out / name)], check=True)
+
+
+def pattern(size, rate=30):
+    return ["-f", "lavfi", "-i", f"testsrc2=size={size}:rate={rate}"]
+
+
+# 20-27: shapes, frame rates and sound that differ from an ordinary clip.
+H264 = ["-c:v", "libx264", "-pix_fmt", "yuv420p"]
+clip("20_60fps_silent.mov", *pattern("1280x720", 60), "-t", "2", *H264, "-b:v", "5M")
+clip("21_square.mov", *pattern("722x722"), "-t", "2", *H264, "-b:v", "3M")
+clip("22_4k_hevc.mov", *pattern("3840x2160"), "-t", "2", "-c:v", "libx265", "-b:v", "12M", "-tag:v", "hvc1",
+     "-pix_fmt", "yuv420p", "-x265-params", "log-level=error")
+clip("23_short.mov", *pattern("1280x720"), "-t", "0.5", *H264, "-b:v", "5M")
+clip("24_small_mono.mp4", *pattern("640x360"), "-f", "lavfi", "-i", "sine=frequency=300:sample_rate=22050", "-t", "4",
+     *H264, "-b:v", "250k", "-c:a", "aac", "-ac", "1")
+clip("25_film24.mp4", *pattern("1920x800", 24), "-t", "2", *H264, "-b:v", "5M")
+clip("_flat.mp4", *pattern("1280x720"), "-t", "2", *H264, "-b:v", "4M")
+for angle, name in ((-90, "26_rotated_right.mov"), (180, "27_upside_down.mov")):
+    clip(name, "-display_rotation", str(angle), "-i", str(out / "_flat.mp4"), "-c", "copy")
+(out / "_flat.mp4").unlink()
 for p in sorted(out.iterdir()):
     print(p.name, p.stat().st_size)

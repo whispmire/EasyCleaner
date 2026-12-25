@@ -69,6 +69,7 @@ struct AssetGridView: View {
             }
         }
         .sheet(item: $preview) { AssetPreview(asset: $0.asset) }
+        .onChange(of: store.revision) { _ in selection.formIntersection(assets.map(\.localIdentifier)) }
     }
 
     private func toggle(_ id: String) {
@@ -85,6 +86,8 @@ struct LivePhotosView: View {
     @State private var progressText = ""
     @State private var resultText: String?
     @State private var confirmConvert = false
+    @State private var deleting = false
+    @State private var cancel = CancelFlag()
 
     private var assets: [PHAsset] { store.livePhotos }
 
@@ -143,9 +146,13 @@ struct LivePhotosView: View {
                         if store.protectionOn { store.showLockedAlert = true } else { confirmConvert = true }
                     }
                     BarButton(title: "Удалить", subtitle: formatBytes(store.bytes(ids: selection)), filled: false,
-                              enabled: !selection.isEmpty, busy: false) {
+                              enabled: !selection.isEmpty, busy: deleting) {
                         let chosen = assets.filter { selection.contains($0.localIdentifier) }
-                        Task { if await store.delete(chosen) { selection.removeAll() } }
+                        deleting = true
+                        Task {
+                            if await store.delete(chosen) { selection.removeAll() }
+                            deleting = false
+                        }
                     }
                     .disabled(working)
                 }
@@ -153,7 +160,7 @@ struct LivePhotosView: View {
         }
         .overlay {
             if working {
-                ProgressOverlay(text: progressText)
+                ProgressOverlay(text: progressText, onCancel: { cancel.cancel() })
             }
         }
         .confirmationDialog("Превратить \(selection.count) Live Photo в обычные фото?", isPresented: $confirmConvert,
@@ -168,23 +175,32 @@ struct LivePhotosView: View {
             Text(resultText ?? "")
         }
         .sheet(item: $preview) { AssetPreview(asset: $0.asset) }
+        .navigationBarBackButtonHidden(working)
+        .onChange(of: store.revision) { _ in
+            if !working { selection.formIntersection(assets.map(\.localIdentifier)) }
+        }
     }
 
     private func convert() {
         let chosen = assets.filter { selection.contains($0.localIdentifier) }
         guard !chosen.isEmpty else { return }
+        let flag = CancelFlag()
+        cancel = flag
         working = true
-        UIApplication.shared.isIdleTimerDisabled = true
+        KeepAwake.begin()
         Task {
             var converted: [PHAsset] = []
             var failed = 0
+            var lastError = ""
             for (i, asset) in chosen.enumerated() {
+                if flag.isCancelled { break }
                 progressText = "Конвертация \(i + 1) из \(chosen.count)…"
                 do {
                     try await LivePhotoConverter.convertToStill(asset)
                     converted.append(asset)
                 } catch {
                     failed += 1
+                    lastError = error.localizedDescription
                 }
             }
             progressText = "Удаление оригиналов…"
@@ -195,9 +211,10 @@ struct LivePhotosView: View {
             await store.reload()
             selection.removeAll()
             working = false
-            UIApplication.shared.isIdleTimerDisabled = false
+            KeepAwake.end()
             var text = "Сконвертировано: \(converted.count)."
-            if failed > 0 { text += " Ошибок: \(failed)." }
+            if failed > 0 { text += " Ошибок: \(failed). \(lastError)" }
+            if flag.isCancelled { text += " Остановлено." }
             if !converted.isEmpty && !deleted {
                 text += " Оригиналы не удалены — в медиатеке теперь есть и Live Photo, и обычные копии."
             }

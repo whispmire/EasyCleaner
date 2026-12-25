@@ -23,12 +23,13 @@ struct GroupResult: @unchecked Sendable {
 }
 
 /// Finds duplicates (perceptual hash confirmed by a fine comparison) and similar shots (Vision
-/// feature prints of neighbours in time). Only reads. Not thread-safe: one operation at a time.
+/// feature prints of neighbours in time). Only reads. A lock lets one operation run at a time.
 final class SimilarityScanner: @unchecked Sendable {
     /// Photos by date, then screenshots by date, so a screenshot does not split a photo series.
     private(set) var assets: [PHAsset] = []
     private var entries: [String: ScanEntry] = [:]
     private let cacheURL: URL
+    private let busy = NSLock()
 
     static let revision: Int = {
         if #available(iOS 17.0, *) { return 2 }
@@ -38,10 +39,6 @@ final class SimilarityScanner: @unchecked Sendable {
     /// Base distance threshold for "similar". Revision 2 prints are normalised (0…2),
     /// revision 1 prints are not.
     static var baseThreshold: Float { revision >= 2 ? 0.50 : 15.0 }
-
-    // Widest values offered in Settings: quality is measured once for all of them.
-    static let maxMultiplier = 1.6
-    static let widestGap: TimeInterval = 24 * 3600
 
     init() {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -70,6 +67,8 @@ final class SimilarityScanner: @unchecked Sendable {
     }
 
     func clearCache() {
+        busy.lock()
+        defer { busy.unlock() }
         entries = [:]
         assets = []
         try? FileManager.default.removeItem(at: cacheURL)
@@ -89,7 +88,10 @@ final class SimilarityScanner: @unchecked Sendable {
     private static func isScreenshot(_ a: PHAsset) -> Bool { a.mediaSubtypes.contains(.photoScreenshot) }
 
     /// Analyses `photos` (sorted by creation date ascending). Returns false when cancelled.
-    func scan(assets photos: [PHAsset], progress: (Double) -> Void, cancel: CancelFlag) -> Bool {
+    func scan(assets photos: [PHAsset], multiplier: Double, maxGap: TimeInterval,
+              progress: (Double) -> Void, cancel: CancelFlag) -> Bool {
+        busy.lock()
+        defer { busy.unlock() }
         assets = photos.filter { !Self.isScreenshot($0) } + photos.filter { Self.isScreenshot($0) }
         let ids = Set(assets.map(\.localIdentifier))
         entries = entries.filter { ids.contains($0.key) }
@@ -97,7 +99,7 @@ final class SimilarityScanner: @unchecked Sendable {
 
         let ok = scanPrints(progress: { progress($0 * 0.7) }, cancel: cancel)
             && refineDuplicates(progress: { progress(0.7 + $0 * 0.1) }, cancel: cancel)
-            && measureQuality(progress: { progress(0.8 + $0 * 0.2) }, cancel: cancel)
+            && measureQuality(multiplier: multiplier, maxGap: maxGap, progress: { progress(0.8 + $0 * 0.2) }, cancel: cancel)
         saveCache()
         if ok { progress(1) }
         return ok
@@ -144,6 +146,8 @@ final class SimilarityScanner: @unchecked Sendable {
                 if changed[i] {
                     guard let c = computed[i] else { entries[id] = nil; continue }
                     entry = ScanEntry(mod: Self.modKey(a), hash: Int64(bitPattern: c.hash), rev: rev)
+                    // The next photo was compared with the old version, even if this scan stops here.
+                    if i + 1 < n { entries[assets[i + 1].localIdentifier]?.prev = nil }
                 } else if let old = entries[id] {
                     entry = old
                 } else {
@@ -187,8 +191,9 @@ final class SimilarityScanner: @unchecked Sendable {
     }
 
     /// Stage 3: sharpness, light, faces and eyes for shots that can appear in a similar group.
-    private func measureQuality(progress: (Double) -> Void, cancel: CancelFlag) -> Bool {
-        let need = similarIndices(multiplier: Self.maxMultiplier, maxGap: Self.widestGap, existing: nil)
+    private func measureQuality(multiplier: Double, maxGap: TimeInterval,
+                                progress: (Double) -> Void, cancel: CancelFlag) -> Bool {
+        let need = similarIndices(multiplier: multiplier, maxGap: maxGap, existing: nil)
             .flatMap { $0 }.filter { entries[assets[$0].localIdentifier]?.quality == nil }
         return batches(need, progress: progress, cancel: cancel) { [assets] (i: Int) -> ShotQuality? in
             Self.loadImage(assets[i], side: 1024).map { ShotRanker.measure($0.0, orientation: $0.1) }
@@ -353,6 +358,8 @@ final class SimilarityScanner: @unchecked Sendable {
 
     /// Builds groups from the cached analysis. Cheap, so it can run after a settings change.
     func groups(multiplier: Double, maxGap: TimeInterval, existing: Set<String>) -> GroupResult {
+        busy.lock()
+        defer { busy.unlock() }
         var parent = Array(assets.indices)
         func root(_ i: Int) -> Int {
             var r = i
@@ -382,7 +389,9 @@ final class SimilarityScanner: @unchecked Sendable {
 
     /// "filename: distance / hash bits to the previous photo" (self-test diagnostics).
     func debugDistances() -> [String] {
-        assets.enumerated().map { i, a in
+        busy.lock()
+        defer { busy.unlock() }
+        return assets.enumerated().map { i, a in
             guard let e = entries[a.localIdentifier] else { return "\(a.debugName): no entry" }
             var bits = "-"
             if i > 0, let p = entries[assets[i - 1].localIdentifier] {

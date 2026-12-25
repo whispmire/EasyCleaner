@@ -1,5 +1,6 @@
 import Foundation
 import Photos
+import UIKit
 
 enum GuardError: LocalizedError {
     case locked
@@ -24,26 +25,54 @@ enum LibraryGuard {
         return (0..<found.count).map { found.object(at: $0) }.filter { $0.canPerform(.addContent) }
     }
 
-    /// Saves a file as a new asset that keeps date, place, favourite flag and albums of `original`.
-    static func saveCopy(of original: PHAsset, file url: URL, type: PHAssetResourceType) async throws {
+    private final class Created: @unchecked Sendable { var id: String? }
+
+    /// Saves a file as a new asset that keeps date, place, favourite flag, albums and file name of `original`.
+    /// Returns the identifier of the new asset.
+    @discardableResult
+    static func saveCopy(of original: PHAsset, file url: URL, type: PHAssetResourceType) async throws -> String? {
         let date = original.creationDate
         let location = original.location
         let favorite = original.isFavorite
         let targets = albums(of: original)
+        let baseName = (original.debugName as NSString).deletingPathExtension
+        let name = baseName.isEmpty || original.debugName == original.localIdentifier ? nil : baseName + "." + url.pathExtension
+        let created = Created()
         try await change {
             let request = PHAssetCreationRequest.forAsset()
             let opts = PHAssetResourceCreationOptions()
             opts.shouldMoveFile = true
+            opts.originalFilename = name
             request.addResource(with: type, fileURL: url, options: opts)
             request.creationDate = date
             request.location = location
             request.isFavorite = favorite
             if let placeholder = request.placeholderForCreatedAsset {
+                created.id = placeholder.localIdentifier
                 for album in targets {
                     PHAssetCollectionChangeRequest(for: album)?.addAssets([placeholder] as NSArray)
                 }
             }
         }
+        return created.id
+    }
+}
+
+/// Videos made by this app, so that a copy can be told from its original in the list.
+enum CompressedLog {
+    private static let key = "compressedVideos"
+    static var ids: Set<String> { Set(UserDefaults.standard.stringArray(forKey: key) ?? []) }
+    static func add(_ id: String) { UserDefaults.standard.set(Array(ids.union([id])), forKey: key) }
+}
+
+/// Keeps the screen on while something long is running (a locked iPhone suspends the app).
+@MainActor
+enum KeepAwake {
+    private static var count = 0
+    static func begin() { count += 1; UIApplication.shared.isIdleTimerDisabled = true }
+    static func end() {
+        count = max(0, count - 1)
+        if count == 0 { UIApplication.shared.isIdleTimerDisabled = false }
     }
 }
 

@@ -107,6 +107,10 @@ final class LibraryStore: ObservableObject {
     @Published var lastFreedBytes: Int64 = 0
     @Published var showRecentlyDeletedTip = false
     @Published private(set) var unreadCount = 0
+    /// Changes whenever photos or videos were added or removed.
+    @Published private(set) var revision = 0
+    /// The refresh button was pressed and new photos are being looked for.
+    @Published private(set) var refreshing = false
 
     /// While on, nothing in the photo library can be deleted or added (see LibraryGuard).
     @Published var protectionOn = LibraryGuard.isOn {
@@ -125,10 +129,12 @@ final class LibraryStore: ObservableObject {
     private var quality: [String: ShotQuality] = [:]
     private var lastReload: Date = .distantPast
     private var reloading = false
+    private var reloadAgain = false
+    private var stopped = false
 
     var hasScannedBefore: Bool { UserDefaults.standard.bool(forKey: "didScan") }
     /// Nothing to show yet, but results are on the way.
-    var isPreparing: Bool { scanState != .done && (isLoading || isScanning || hasScannedBefore) }
+    var isPreparing: Bool { scanState != .done && (isLoading || isScanning || (hasScannedBefore && !stopped)) }
 
     var isAuthorized: Bool { auth == .authorized || auth == .limited }
 
@@ -151,9 +157,28 @@ final class LibraryStore: ObservableObject {
     }
 
     func reload() async {
-        guard isAuthorized, !reloading else { return }
+        guard isAuthorized else { return }
+        // A change made during a reload must not be lost: the running one starts over.
+        guard !reloading else { reloadAgain = true; return }
         reloading = true
         defer { reloading = false }
+        repeat {
+            reloadAgain = false
+            await loadLibrary()
+        } while reloadAgain
+    }
+
+    /// Refresh button: looks for new photos and scans them, results stay on screen.
+    func refresh() async {
+        guard !refreshing else { return }
+        refreshing = true
+        await reload()
+        startScan()
+        while scanCancel != nil { try? await Task.sleep(nanoseconds: 100_000_000) }
+        refreshing = false
+    }
+
+    private func loadLibrary() async {
         isLoading = photos.isEmpty && videos.isEmpty
         lastReload = Date()
 
@@ -164,6 +189,7 @@ final class LibraryStore: ObservableObject {
         videos = sortedBySize(snap.videos)
         isLoading = false
         storage = StorageInfo.current()
+        revision += 1
 
         let existing = Set(snap.photos.map(\.localIdentifier))
         duplicateGroups = filterGroups(duplicateGroups, existing: existing, dup: true)
@@ -197,6 +223,8 @@ final class LibraryStore: ObservableObject {
                 }
                 out[id] = e
                 fresh += 1
+                // The first run over a large library is long: do not lose it if the app is closed.
+                if fresh % 3000 == 0 { SizeEntry.save(known.merging(out) { $1 }) }
             }
             if fresh > 0 || known.count != out.count { SizeEntry.save(out) }
             return out
@@ -254,20 +282,24 @@ final class LibraryStore: ObservableObject {
         scanCancel = cancel
         // A rescan after a finished scan only picks up new photos: keep showing results.
         silentScan = scanState == .done
+        stopped = false
         if !silentScan { scanState = .running(0) }
         let box = AssetBox(assets: photos)
         let scanner = self.scanner
+        let (sensitivity, gap) = Self.similaritySettings
+        KeepAwake.begin()
 
         Task {
             let finished = await Task.detached(priority: .userInitiated) { () -> Bool in
                 var lastReport = 0.0
-                return scanner.scan(assets: box.assets, progress: { p in
+                return scanner.scan(assets: box.assets, multiplier: sensitivity, maxGap: gap, progress: { p in
                     if p - lastReport >= 0.005 || p >= 1 {
                         lastReport = p
                         Task { @MainActor in self.updateProgress(p) }
                     }
                 }, cancel: cancel)
             }.value
+            KeepAwake.end()
             self.scanCancel = nil
             if self.restartAfterCancel {
                 self.restartAfterCancel = false
@@ -290,14 +322,26 @@ final class LibraryStore: ObservableObject {
     }
 
     func cancelScan() {
+        stopped = true
         scanCancel?.cancel()
+    }
+
+    private static var similaritySettings: (sensitivity: Double, gap: TimeInterval) {
+        let defaults = UserDefaults.standard
+        return (defaults.object(forKey: "sensitivity") as? Double ?? 1.0,
+                (defaults.object(forKey: "maxGapMinutes") as? Double ?? 60) * 60)
+    }
+
+    /// New groups at once; shots that were not measured before are measured in the background.
+    func applySettings() async {
+        guard scanState == .done else { return }
+        await regroup()
+        startScan()
     }
 
     func regroup() async {
         guard scanCancel == nil else { return }
-        let defaults = UserDefaults.standard
-        let sensitivity = defaults.object(forKey: "sensitivity") as? Double ?? 1.0
-        let gap = (defaults.object(forKey: "maxGapMinutes") as? Double ?? 60) * 60
+        let (sensitivity, gap) = Self.similaritySettings
         let existing = Set(photos.map(\.localIdentifier))
         let scanner = self.scanner
         let result = await Task.detached(priority: .userInitiated) {
@@ -305,8 +349,12 @@ final class LibraryStore: ObservableObject {
         }.value
         quality = result.quality
         unreadCount = result.unread
-        duplicateGroups = result.duplicates.map { makeGroup($0, dup: true) }.filter { !keptGroups.contains($0.key) }
-        similarGroups = result.similar.map { makeGroup($0, dup: false) }.filter { !keptGroups.contains($0.key) }
+        // Something may have been deleted while the groups were being built.
+        let now = Set(photos.map(\.localIdentifier))
+        duplicateGroups = filterGroups(result.duplicates.map { makeGroup($0, dup: true) }, existing: now, dup: true)
+            .filter { !keptGroups.contains($0.key) }
+        similarGroups = filterGroups(result.similar.map { makeGroup($0, dup: false) }, existing: now, dup: false)
+            .filter { !keptGroups.contains($0.key) }
     }
 
     func debugDistances() async -> [String] {
@@ -380,8 +428,16 @@ final class LibraryStore: ObservableObject {
 
     /// Deletes assets (iOS shows its own confirmation). Returns true when deleted.
     @discardableResult
-    func delete(_ assets: [PHAsset]) async -> Bool {
-        guard !assets.isEmpty else { return false }
+    func delete(_ chosen: [PHAsset]) async -> Bool {
+        guard !chosen.isEmpty else { return false }
+        // One photo that iOS does not let apps delete would make the whole request fail.
+        let assets = chosen.filter { $0.canPerform(.delete) }
+        let refused = chosen.count - assets.count
+        let refusedText = "Не удаляются через приложения: \(refused). Обычно это фото, загруженные с компьютера."
+        if assets.isEmpty && !protectionOn {
+            lastError = refusedText
+            return false
+        }
         let freed = bytes(assets)
         do {
             try await LibraryGuard.change { PHAssetChangeRequest.deleteAssets(assets as NSArray) }
@@ -398,10 +454,12 @@ final class LibraryStore: ObservableObject {
         lastFreedBytes = freed
         showRecentlyDeletedTip = true
         storage = StorageInfo.current()
+        if refused > 0 { lastError = refusedText }
         return true
     }
 
     private func removeLocal(_ ids: Set<String>) {
+        revision += 1
         photos.removeAll { ids.contains($0.localIdentifier) }
         videos.removeAll { ids.contains($0.localIdentifier) }
         screenshots.removeAll { ids.contains($0.localIdentifier) }

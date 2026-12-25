@@ -33,6 +33,28 @@ enum SelfTest {
         try? json.data(using: .utf8)?.write(to: docs.appendingPathComponent("selftest.json"))
     }
 
+    /// "ok" or what is wrong with the compressed copy.
+    private static func checkClip(_ clip: PHAsset, bytes: Int64) async -> String {
+        do {
+            let url = try await VideoCompressor.compress(asset: clip, sourceBytes: bytes, quality: .high, cancel: CancelFlag()) { _ in }
+            defer { try? FileManager.default.removeItem(at: url) }
+            func frame(_ asset: AVAsset) async throws -> CGImage {
+                let g = AVAssetImageGenerator(asset: asset)
+                g.appliesPreferredTrackTransform = true
+                g.maximumSize = CGSize(width: 320, height: 320)
+                g.requestedTimeToleranceBefore = .zero
+                g.requestedTimeToleranceAfter = .zero
+                return try await g.image(at: CMTime(seconds: clip.duration / 2, preferredTimescale: 600)).image
+            }
+            let a = try await frame(VideoCompressor.loadAVAsset(clip)), b = try await frame(AVURLAsset(url: url))
+            guard let x = ImageMath.signature(a), let y = ImageMath.signature(b), let d = ImageMath.difference(x, y) else { return "no frame" }
+            if abs(Double(a.width) / Double(a.height) - Double(b.width) / Double(b.height)) > 0.02 {
+                return "shape \(a.width)x\(a.height) -> \(b.width)x\(b.height)"
+            }
+            return d.mean < 12 ? "ok" : String(format: "picture differs %.1f", d.mean)
+        } catch { return "\(error)" }
+    }
+
     static func run(store: LibraryStore) async {
         guard enabled else { return }
         var report: [String: Any] = [:]
@@ -102,6 +124,13 @@ enum SelfTest {
                 report["videoError"] = "\(error)"
             }
         }
+
+        // Every kind of video: same picture and orientation, same length.
+        var clips: [String: String] = [:]
+        for clip in store.videos where clip.debugName.hasPrefix("2") || clip.debugName.hasPrefix("09") {
+            clips[clip.debugName] = await checkClip(clip, bytes: store.size(of: clip))
+        }
+        report["clips"] = clips
 
         // HDR must stay HDR.
         if let hdr = store.videos.first(where: { $0.debugName.hasPrefix("09_") }) {

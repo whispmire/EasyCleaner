@@ -41,16 +41,62 @@ final class ImageLoader: @unchecked Sendable {
     static let shared = ImageLoader()
     private let manager = PHCachingImageManager()
 
-    func image(for asset: PHAsset, side: CGFloat, contentMode: PHImageContentMode = .aspectFill) async -> UIImage? {
-        await withCheckedContinuation { (cont: CheckedContinuation<UIImage?, Never>) in
-            let opts = PHImageRequestOptions()
-            opts.deliveryMode = .highQualityFormat   // exactly one callback
-            opts.resizeMode = .fast
-            opts.isNetworkAccessAllowed = true
-            manager.requestImage(for: asset, targetSize: CGSize(width: side, height: side),
-                                 contentMode: contentMode, options: opts) { image, _ in
-                cont.resume(returning: image)
+    /// Result of one request: whichever comes first, the picture or the cancellation.
+    private final class Pending: @unchecked Sendable {
+        private let lock = NSLock()
+        private var cont: CheckedContinuation<UIImage?, Never>?
+        private var request: PHImageRequestID?
+        private var cancelled = false
+
+        func start(_ c: CheckedContinuation<UIImage?, Never>) { lock.lock(); cont = c; lock.unlock() }
+
+        func finish(_ image: UIImage?) {
+            lock.lock()
+            let c = cont
+            cont = nil
+            lock.unlock()
+            c?.resume(returning: image)
+        }
+
+        func began(_ id: PHImageRequestID, _ manager: PHImageManager) {
+            lock.lock()
+            request = id
+            let late = cancelled
+            lock.unlock()
+            if late { stop(manager) }
+        }
+
+        func stop(_ manager: PHImageManager) {
+            lock.lock()
+            cancelled = true
+            let id = request
+            lock.unlock()
+            if let id {
+                manager.cancelImageRequest(id)
+                finish(nil)
             }
+        }
+    }
+
+    /// A cell that scrolled away cancels its request, so fast scrolling does not pile up work.
+    func image(for asset: PHAsset, side: CGFloat, contentMode: PHImageContentMode = .aspectFill) async -> UIImage? {
+        let pending = Pending()
+        let manager = self.manager
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (cont: CheckedContinuation<UIImage?, Never>) in
+                pending.start(cont)
+                let opts = PHImageRequestOptions()
+                opts.deliveryMode = .highQualityFormat   // exactly one callback
+                opts.resizeMode = .fast
+                opts.isNetworkAccessAllowed = true
+                let id = manager.requestImage(for: asset, targetSize: CGSize(width: side, height: side),
+                                              contentMode: contentMode, options: opts) { image, _ in
+                    pending.finish(image)
+                }
+                pending.began(id, manager)
+            }
+        } onCancel: {
+            pending.stop(manager)
         }
     }
 

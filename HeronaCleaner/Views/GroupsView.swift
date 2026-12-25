@@ -47,7 +47,7 @@ struct GroupsView: View {
                     Button("Выбрать все лишние") { selectRecommended() }
                     Button("Снять выделение") { selection.removeAll() }
                 } label: {
-                    Image(systemName: "checklist")
+                    Image(systemName: "checklist").accessibilityLabel("Выделение")
                 }
             }
         }
@@ -70,7 +70,7 @@ struct GroupsView: View {
             Text("После удаления от этих снимков не останется ни одной копии.")
         }
         .sheet(item: $opened) { ShotViewer(group: $0.group, current: $0.id, selection: $selection) }
-        .onChange(of: groups.count) { _ in
+        .onChange(of: store.revision) { _ in
             selection.formIntersection(groups.flatMap { $0.assets.map(\.localIdentifier) })
         }
     }
@@ -170,7 +170,10 @@ private struct GroupCard: View {
         .padding(12)
         .card()
         .contextMenu {
-            Button { store.keepGroup(group) } label: { Label("Оставить все, не предлагать", systemImage: "hand.raised") }
+            Button {
+                store.keepGroup(group)
+                selection.subtract(group.assets.map(\.localIdentifier))
+            } label: { Label("Оставить все, не предлагать", systemImage: "hand.raised") }
         }
     }
 }
@@ -220,6 +223,7 @@ struct ShotViewer: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Оставить все") {
                         store.keepGroup(group)
+                        selection.subtract(group.assets.map(\.localIdentifier))
                         dismiss()
                     }
                 }

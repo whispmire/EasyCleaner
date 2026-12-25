@@ -48,6 +48,9 @@ struct RootView: View {
             if store.isAuthorized {
                 await store.reload()
                 if SelfTest.enabled { await SelfTest.run(store: store) }
+                #if targetEnvironment(simulator)
+                await TestLibrary.runIfAsked(store: store)
+                #endif
             }
         }
         .onChange(of: scenePhase) { phase in

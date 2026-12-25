@@ -25,8 +25,7 @@ struct MonthsView: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Theme.paper.ignoresSafeArea())
+        .paperForm()
         .navigationTitle("По месяцам")
         .navigationBarTitleDisplayMode(.inline)
         .onReceive(store.$photos) { list in months = store.months(of: list) }
@@ -46,6 +45,8 @@ struct SwipeReviewView: View {
     @State private var drag: CGSize = .zero
     @State private var deleting = false
     @State private var finishedText: String?
+    @State private var confirmLeave = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(spacing: 16) {
@@ -93,9 +94,12 @@ struct SwipeReviewView: View {
 
                 HStack(spacing: 28) {
                     roundButton("xmark", Theme.ink, size: 64) { decide(delete: true) }
+                        .accessibilityLabel("К удалению")
                     roundButton("arrow.uturn.backward", .secondary, size: 48) { undo() }
                         .disabled(history.isEmpty)
+                        .accessibilityLabel("Отменить последнее")
                     roundButton("checkmark", Theme.ink, size: 64) { decide(delete: false) }
+                        .accessibilityLabel("Оставить")
                 }
                 .padding(.bottom, 8)
             } else {
@@ -106,7 +110,20 @@ struct SwipeReviewView: View {
         .background(Theme.paper.ignoresSafeArea())
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        // The system back swipe starts at the same edge as the "keep" swipe and would lose the marks.
+        .navigationBarBackButtonHidden(true)
+        .confirmationDialog("Выйти без удаления?", isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button("Выйти", role: .destructive) { dismiss() }
+        } message: {
+            Text("Отмечено \(marked.count) фото. Они останутся в галерее, отметки пропадут.")
+        }
         .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button { if marked.isEmpty { dismiss() } else { confirmLeave = true } } label: {
+                    Label("Назад", systemImage: "chevron.backward").labelStyle(.iconOnly).fontWeight(.semibold)
+                }
+                .disabled(deleting)
+            }
             ToolbarItem(placement: .navigationBarTrailing) {
                 if !marked.isEmpty && index < assets.count {
                     Button("Готово") { index = assets.count }

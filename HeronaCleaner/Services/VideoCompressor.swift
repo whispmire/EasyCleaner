@@ -53,7 +53,7 @@ enum CompressionQuality: String, CaseIterable, Identifiable {
 }
 
 enum CompressionError: LocalizedError {
-    case loadFailed, noVideoTrack, cannotRead, cannotWrite, failed, badResult, noSpace
+    case loadFailed, noVideoTrack, cannotRead, cannotWrite, failed, badResult, noSpace, spatial
 
     var errorDescription: String? {
         switch self {
@@ -64,6 +64,7 @@ enum CompressionError: LocalizedError {
         case .failed: return "Ошибка сжатия"
         case .badResult: return "Сжатый файл не прошёл проверку, оригинал не тронут"
         case .noSpace: return "Не хватает свободного места"
+        case .spatial: return "Пространственное видео: сжатие убрало бы объём"
         }
     }
 }
@@ -81,6 +82,7 @@ enum VideoCompressor {
     static func skipReason(_ asset: PHAsset) -> String? {
         if asset.mediaSubtypes.contains(.videoHighFrameRate) { return "Замедленное: сжатие убрало бы эффект" }
         if asset.mediaSubtypes.contains(.videoCinematic) { return "Киноэффект: сжатие убрало бы настройку фокуса" }
+        if #available(iOS 18.0, *), asset.mediaSubtypes.contains(.spatialMedia) { return CompressionError.spatial.errorDescription }
         return nil
     }
 
@@ -131,7 +133,14 @@ enum VideoCompressor {
         guard let videoTrack = try await avAsset.loadTracks(withMediaType: .video).first else {
             throw CompressionError.noVideoTrack
         }
-        let audioTracks = try await avAsset.loadTracks(withMediaType: .audio)
+        if #available(iOS 17.0, *), try await !avAsset.loadTracks(withMediaCharacteristic: .containsStereoMultiviewVideo).isEmpty {
+            throw CompressionError.spatial
+        }
+        // Newer iPhones add a second, disabled track with the same sound: mixing both would double it.
+        var audioTracks: [AVAssetTrack] = []
+        for track in try await avAsset.loadTracks(withMediaType: .audio) {
+            if try await track.load(.isEnabled) { audioTracks.append(track) }
+        }
         let fullDuration = try await avAsset.load(.duration)
         let duration = limit.map { CMTimeMinimum(fullDuration, CMTime(seconds: $0, preferredTimescale: 600)) } ?? fullDuration
         let hdr = try await !avAsset.loadTracks(withMediaCharacteristic: .containsHDRVideo).isEmpty
@@ -284,7 +293,7 @@ enum VideoCompressor {
 
     static func saveToLibrary(url: URL, original: PHAsset) async throws {
         do {
-            try await LibraryGuard.saveCopy(of: original, file: url, type: .video)
+            if let id = try await LibraryGuard.saveCopy(of: original, file: url, type: .video) { CompressedLog.add(id) }
         } catch {
             try? FileManager.default.removeItem(at: url)
             throw error

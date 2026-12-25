@@ -17,6 +17,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     ScanCard()
+                    if store.auth == .limited { LimitedCard() }
                     ProtectionCard()
                     StorageCard()
                     if store.showRecentlyDeletedTip { RecentlyDeletedTip() }
@@ -25,12 +26,12 @@ struct HomeView: View {
                     RowGroup {
                         NavigationLink(value: Route.duplicates) {
                             CategoryRow(glyph: .duplicates, title: "Дубликаты", detail: groupDetail(store.duplicateGroups),
-                                        bytes: scanned ? store.bytes(store.extras(store.duplicateGroups)) : nil)
+                                        bytes: scanned && store.sizesReady ? store.bytes(store.extras(store.duplicateGroups)) : nil)
                         }
                         RowDivider()
                         NavigationLink(value: Route.similar) {
                             CategoryRow(glyph: .similar, title: "Похожие фото", detail: groupDetail(store.similarGroups),
-                                        bytes: scanned ? store.bytes(store.extras(store.similarGroups)) : nil)
+                                        bytes: scanned && store.sizesReady ? store.bytes(store.extras(store.similarGroups)) : nil)
                         }
                         RowDivider()
                         NavigationLink(value: Route.screenshots) {
@@ -69,11 +70,11 @@ struct HomeView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) { BrandMark() }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { showSettings = true } label: { Image(systemName: "gearshape.fill") }
+                    Button { showSettings = true } label: { Image(systemName: "gearshape.fill").accessibilityLabel("Настройки") }
                 }
             }
             .navigationDestination(for: Route.self) { route in
-                destination(route)
+                destination(route).toolbarRole(.editor)   // back arrow without the long app name
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(item: $testCompress) { CompressView(assets: $0.assets) }
@@ -194,6 +195,7 @@ struct StorageCard: View {
                 Text("Хранилище iPhone").font(.headline)
                 Text("Занято \(formatBytes(s.used)) из \(formatBytes(s.total))")
                     .font(.subheadline).foregroundColor(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                 Text("Свободно \(formatBytes(s.free))")
                     .font(.subheadline).foregroundColor(.secondary)
                 if store.sizesReady {
@@ -248,17 +250,20 @@ struct ScanCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Можно освободить").font(.subheadline).foregroundColor(.secondary)
-                        Text(formatBytes(store.reclaimableBytes))
+                        Text(store.sizesReady ? formatBytes(store.reclaimableBytes) : "Считаем…")
                             .font(.system(size: 38, weight: .semibold))
                             .monospacedDigit()
                     }
                     Spacer()
-                    Button { store.startScan() } label: {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.headline)
-                            .frame(width: 40, height: 40)
-                            .background(Circle().fill(Color.white.opacity(0.14)))
+                    Button { Task { await store.refresh() } } label: {
+                        ZStack {
+                            if store.refreshing { ProgressView() } else { Image(systemName: "arrow.clockwise").font(.headline) }
+                        }
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(Color.white.opacity(0.14)))
                     }
+                    .disabled(store.refreshing)
+                    .accessibilityLabel("Проверить новые фото")
                 }
                 Text("Дубликаты и похожие фото, кроме лучшего снимка в каждой группе.")
                     .font(.caption).foregroundColor(.secondary)
@@ -273,6 +278,26 @@ struct ScanCard: View {
         .tint(.white)
         .background(RoundedRectangle(cornerRadius: 20).fill(Theme.ink))
         .environment(\.colorScheme, .dark)
+    }
+}
+
+/// iOS gave access only to chosen photos: results would look incomplete without a reason.
+struct LimitedCard: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "photo.badge.exclamationmark").font(.title2).foregroundColor(Theme.ink)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Доступ только к части фото").font(.subheadline.bold())
+                Text("Чтобы проверить всю галерею, выберите «Полный доступ».").font(.caption).foregroundColor(.secondary)
+            }
+            Spacer(minLength: 0)
+            Button("Настройки") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+            .font(.caption.weight(.semibold)).foregroundColor(Theme.ink)
+        }
+        .padding(14)
+        .card()
     }
 }
 
@@ -330,6 +355,7 @@ struct RecentlyDeletedTip: View {
             Spacer(minLength: 0)
             Button { store.showRecentlyDeletedTip = false } label: {
                 Image(systemName: "xmark").font(.caption.bold()).foregroundColor(.secondary)
+                    .accessibilityLabel("Скрыть")
             }
         }
         .padding(14)
@@ -398,6 +424,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Group {
                 Section {
                     VStack(alignment: .leading) {
                         Text("Насколько похожими должны быть фото")
@@ -436,13 +463,16 @@ struct SettingsView: View {
                 }
 
                 Section("О приложении") {
-                    Text("You make memories. We make room.").font(.footnote.italic()).foregroundColor(.secondary)
+                    Text("Ты создаёшь воспоминания. Мы освобождаем для них место.").font(.footnote.italic()).foregroundColor(.secondary)
                     LabeledContent("Версия",
                                    value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
                     Text("Удаление всегда подтверждается системой iOS. Удалённое попадает в «Недавно удалённые» и хранится там 30 дней.")
                         .font(.footnote).foregroundColor(.secondary)
                 }
+                }
+                .listRowBackground(Theme.card)
             }
+            .paperForm()
             .navigationTitle("Настройки")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -455,6 +485,6 @@ struct SettingsView: View {
                 }
             }
         }
-        .onDisappear { Task { await store.regroup() } }
+        .onDisappear { Task { await store.applySettings() } }
     }
 }

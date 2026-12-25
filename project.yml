@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.1.0"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "1.2.0"
+    CURRENT_PROJECT_VERSION: "3"
 targets:
   HeronaCleaner:
     type: application
@@ -53,6 +53,17 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.heronacleaner.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: HeronaCleaner
+  HeronaCleanerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: HeronaCleaner
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.heronacleaner.tests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   HeronaCleaner:
     build:
@@ -60,4 +71,5 @@ schemes:
         HeronaCleaner: all
     test:
       targets:
+        - HeronaCleanerTests
         - HeronaCleanerUITests

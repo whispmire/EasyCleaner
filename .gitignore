@@ -7,3 +7,4 @@ Payload/
 dist/
 .DS_Store
 xcuserdata/
+sideloadlydaemon.log
