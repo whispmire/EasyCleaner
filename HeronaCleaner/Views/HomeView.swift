@@ -305,9 +305,13 @@ struct LimitedCard: View {
 struct ProtectionCard: View {
     @EnvironmentObject private var store: LibraryStore
     @State private var confirm = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 12) {
+        // Very large text: one under another instead of three narrow columns.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
             Image(systemName: store.protectionOn ? "lock.shield.fill" : "lock.open.fill")
                 .font(.title2)
                 .foregroundColor(Theme.ink)
@@ -318,13 +322,14 @@ struct ProtectionCard: View {
                      : "Удаление и сжатие доступны. iOS всё равно спросит перед удалением.")
                     .font(.caption).foregroundColor(.secondary)
             }
-            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             Button(store.protectionOn ? "Выключить" : "Включить") {
                 if store.protectionOn { confirm = true } else { store.protectionOn = true }
             }
             .font(.caption.weight(.semibold))
             .foregroundColor(Theme.ink)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .card()
         .confirmationDialog("Разрешить удаление и сжатие?", isPresented: $confirm, titleVisibility: .visible) {

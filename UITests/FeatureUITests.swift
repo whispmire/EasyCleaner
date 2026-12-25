@@ -14,7 +14,7 @@ final class FeatureUITests: XCTestCase {
     }
 
     private func text(_ part: String) -> XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", part)).firstMatch
     }
 
     private func need(_ e: XCUIElement, _ timeout: TimeInterval = 20, line: UInt = #line) {

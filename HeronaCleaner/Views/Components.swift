@@ -62,6 +62,7 @@ struct SelectableThumb: View {
                 if isBest {
                     Label("Лучшее", systemImage: "star.fill")
                         .font(.caption2.bold())
+                        .lineLimit(1).minimumScaleFactor(0.5)
                         .padding(.horizontal, 6).padding(.vertical, 3)
                         .background(Capsule().fill(Theme.ink))
                         .foregroundColor(.white)
